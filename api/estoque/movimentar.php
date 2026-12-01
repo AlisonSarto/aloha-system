@@ -3,11 +3,18 @@
   include $_SERVER['DOCUMENT_ROOT'].'/server/funcs/access.php';
   accessApi('estoque_operacao', 'adicionar');
   include_once $_SERVER['DOCUMENT_ROOT'].'/server/funcs/estoque.php';
+  include_once $_SERVER['DOCUMENT_ROOT'].'/server/funcs/producao.php';
 
   if ($_SERVER['REQUEST_METHOD'] !== 'POST') send(['status' => 405, 'message' => 'Método não aceitado']);
   $fabrica = estoqueFabricaAtual($conn);
   $fabricaId = (int) $fabrica['id'];
   $usuarioId = (int) $_SESSION['id'];
+  $execucao = producaoExecucaoAtiva($conn, $usuarioId, $fabricaId);
+  if (!$execucao || $execucao['status'] !== 'ativa') send(['status' => 409, 'message' => 'Inicie ou retome uma produção antes de registrar operações']);
+  $execucaoId = (int) $execucao['id'];
+  $pendente = $conn->prepare("SELECT 1 FROM producao_alerta_ocorrencias WHERE execucao_id=? AND estado='pendente' AND notificar_em<=NOW() LIMIT 1");
+  $pendente->bind_param('i', $execucaoId); $pendente->execute();
+  if ($pendente->get_result()->num_rows) send(['status' => 423, 'message' => 'Responda ao aviso do turno antes de registrar outra operação']);
   $operacao = $_POST['operacao'] ?? '';
   $categoria = estoqueCategoria($operacao);
   $marcaId = (int) ($_POST['marca_id'] ?? 0);
@@ -65,6 +72,18 @@
     $conn->rollback();
     send(['status' => 404, 'message' => 'Fábrica não encontrada']);
   }
+  $execucaoLock = $conn->prepare("SELECT id FROM producao_execucoes WHERE id=? AND status='ativa' FOR UPDATE");
+  $execucaoLock->bind_param('i', $execucaoId); $execucaoLock->execute();
+  if (!$execucaoLock->get_result()->num_rows) {
+    $conn->rollback();
+    send(['status' => 409, 'message' => 'Esta produção foi pausada ou encerrada. Atualize a página antes de registrar.']);
+  }
+  $pendente = $conn->prepare("SELECT 1 FROM producao_alerta_ocorrencias WHERE execucao_id=? AND estado='pendente' AND notificar_em<=NOW() LIMIT 1");
+  $pendente->bind_param('i', $execucaoId); $pendente->execute();
+  if ($pendente->get_result()->num_rows) {
+    $conn->rollback();
+    send(['status' => 423, 'message' => 'Responda ao aviso do turno antes de registrar outra operação']);
+  }
 
   $consulta = fabricaChamarGestaoClick($fabrica['access_token'], $fabrica['secret_access_token'], 'produtos/' . rawurlencode($produtoId), [
     'loja_id' => $fabrica['loja_id'],
@@ -113,14 +132,23 @@
     $fotoCaminho = '/uploads/estoque/carrinhos/' . $nomeFoto;
   }
 
-  $stmt = $conn->prepare('INSERT INTO estoque_movimentos (fabrica_id, marca_id, operacao, produto_id, produto_nome, quantidade, foto_carrinho, estoque_anterior, estoque_atual, usuario_id, registrado_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())');
+  $stmtCor = $conn->prepare('SELECT cor FROM producao_produto_cores WHERE marca_id=? AND produto_id=?');
+  $stmtCor->bind_param('is', $marcaId, $produtoId); $stmtCor->execute();
+  $corProduto = $stmtCor->get_result()->fetch_assoc()['cor'] ?? null;
+  $stmt = $conn->prepare('INSERT INTO estoque_movimentos (fabrica_id, marca_id, operacao, produto_id, produto_nome, quantidade, foto_carrinho, estoque_anterior, estoque_atual, usuario_id, registrado_em, execucao_id, cor_produto) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), ?, ?)');
   $produtoNome = $produto['nome'] ?? '';
-  $stmt->bind_param('iisssdsddi', $fabricaId, $marcaId, $operacao, $produtoId, $produtoNome, $quantidade, $fotoCaminho, $estoqueAnterior, $estoqueAtual, $usuarioId);
+  $stmt->bind_param('iisssdsddiis', $fabricaId, $marcaId, $operacao, $produtoId, $produtoNome, $quantidade, $fotoCaminho, $estoqueAnterior, $estoqueAtual, $usuarioId, $execucaoId, $corProduto);
   if (!$stmt->execute()) {
     $conn->rollback();
     send(['status' => 500, 'message' => 'O saldo foi enviado ao Gestão Click, mas não foi possível salvar o histórico local']);
   }
   $conn->commit();
+
+  producaoEvento($conn, $execucaoId, $operacao === 'entrada_carrinho' ? 'producao' : 'materia_prima', $operacao === 'entrada_carrinho' ? 'Carrinho produzido' : 'Saída de matéria-prima', $produtoNome . ' · ' . $quantidade, false, null, (int)$stmt->insert_id);
+  if ($operacao === 'entrada_carrinho' && $corProduto) {
+    $updateCor = $conn->prepare('UPDATE producao_execucoes SET ultima_cor=? WHERE id=?');
+    $updateCor->bind_param('si', $corProduto, $execucaoId); $updateCor->execute();
+  }
 
   send([
     'status' => 200,

@@ -20,7 +20,32 @@ $(document).ready(function() {
     $('#refazer-foto-carrinho').addClass('d-none');
     iniciarCameraCarrinho();
   });
+  verificarAlertaGerente();
+  window.setInterval(verificarAlertaGerente, 20000);
 });
+
+var alertaOperacaoAtual = null;
+function verificarAlertaGerente() {
+  if (document.visibilityState === 'hidden') return;
+  $.getJSON('/api/producao/painel').done(function(data) {
+    var alerta = data && data.alertas && data.alertas.length ? data.alertas[0] : null;
+    if (!alerta) { $('#alerta-operacao-gerente').remove(); alertaOperacaoAtual = null; return; }
+    if (alertaOperacaoAtual === String(alerta.id)) return;
+    alertaOperacaoAtual = String(alerta.id);
+    var html = `<div id="alerta-operacao-gerente" style="position:fixed;inset:0;z-index:2000;background:#fff;display:grid;place-items:center;padding:1rem"><section class="alert alert-warning shadow-lg p-4" style="width:min(760px,96vw)" role="alertdialog" aria-modal="true"><i class="fas fa-bell display-4"></i><h1 class="h2 mt-3">${escaparEstoque(alerta.titulo)}</h1><p class="fs-5">${escaparEstoque(alerta.mensagem)}</p><div id="acoes-alerta-operacao" class="d-grid gap-2"></div></section></div>`;
+    $('body').append(html);
+    var b='';
+    if (alerta.codigo==='almoco') b=`<button class="btn btn-primary btn-lg" onclick="responderAlertaOperacao(${Number(alerta.id)},'iniciar_almoco')">Iniciar agora</button><button class="btn btn-outline-primary btn-lg" onclick="adiarAlertaOperacao(${Number(alerta.id)})">Vai ser mais tarde…</button><button class="btn btn-outline-secondary btn-lg" onclick="responderAlertaOperacao(${Number(alerta.id)},'sem_almoco')">Hoje não terá almoço</button>`;
+    else if (alerta.codigo==='fim_almoco') b=`<button class="btn btn-primary btn-lg" onclick="responderAlertaOperacao(${Number(alerta.id)},'retornar')">Voltei do almoço</button>`;
+    else if (alerta.codigo==='fim_turno') b=`<button class="btn btn-primary btn-lg" onclick="responderAlertaOperacao(${Number(alerta.id)},'encerrar_turno')">Encerrar turno</button><button class="btn btn-outline-secondary btn-lg" onclick="responderAlertaOperacao(${Number(alerta.id)},'adiar_fim')">Continuar por mais 10 minutos</button>`;
+    else b=`<button class="btn btn-primary btn-lg" onclick="responderAlertaOperacao(${Number(alerta.id)},'confirmar')">Entendi</button>`;
+    $('#acoes-alerta-operacao').html(b);
+    tocarSomAlertaOperacao();
+  });
+}
+function responderAlertaOperacao(id,resposta,horario){$.post('/api/producao/acao.php',{acao:'alerta',ocorrencia_id:id,resposta:resposta,horario:horario||''}).done(function(){$('#alerta-operacao-gerente').remove();alertaOperacaoAtual=null;verificarAlertaGerente();}).fail(function(x){alert(x.responseJSON?.message||'Não foi possível responder ao aviso.');});}
+function adiarAlertaOperacao(id){var h=prompt('Para que horas? (HH:MM)');if(h)responderAlertaOperacao(id,'adiar',h);}
+function tocarSomAlertaOperacao(){try{var C=window.AudioContext||window.webkitAudioContext;if(!C)return;var c=new C(),o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=880;g.gain.value=.08;o.start();setTimeout(function(){o.stop();c.close();},900);}catch(e){}}
 
 function escaparEstoque(valor) {
   return $('<div>').text(valor == null ? '' : valor).html();

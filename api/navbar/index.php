@@ -55,6 +55,9 @@
       $navbar[] = [ 'type' => 'collapse', 'title' => 'Relatórios', 'icon' => 'chart-line', 'pages' => [
         [ 'type' => 'link', 'title' => 'Produção por usuário', 'icon' => 'clipboard-check', 'path' => 'estoque/relatorio' ]
       ]];
+      $navbar[] = [ 'type' => 'collapse', 'title' => 'Produção', 'icon' => 'gears', 'pages' => [
+        [ 'type' => 'link', 'title' => 'Turnos e alertas', 'icon' => 'clock', 'path' => 'producao-admin' ]
+      ]];
     }
 
     //? Admin

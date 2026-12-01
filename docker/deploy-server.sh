@@ -66,7 +66,7 @@ cp -p "$project/.env" "$backup/.env"
 cp -p "$project/.env" "$staging/.env"
 chmod 600 "$backup/.env" "$staging/.env"
 compose_in "$staging" config --quiet
-compose_in "$staging" build app
+compose_in "$staging" build app scheduler
 
 db_container="$(compose_in "$project" ps -q db)"
 test -n "$db_container"
@@ -104,6 +104,10 @@ docker rm -f "$restore_test" >/dev/null
 
 # Move persistent files under the project-local .volumes directory after writes stop.
 compose_in "$project" stop app db
+docker ps -q \
+    --filter 'label=com.docker.compose.project=aloha-system' \
+    --filter 'label=com.docker.compose.service=scheduler' \
+    | xargs -r docker stop >/dev/null
 if [ -d "$project/.volumes" ]; then
     mv "$project/.volumes" "$staging/.volumes"
 else
@@ -166,7 +170,7 @@ if [ "$ready" -ne 1 ]; then
 fi
 
 compose_in "$project" run --rm --no-deps app php server/db/migrate.php up
-compose_in "$project" up -d app
+compose_in "$project" up -d app scheduler
 
 app_port="$(sed -n 's/^APP_EXTERNAL_PORT=//p' "$project/.env" | tail -1 | tr -d "\"'")"
 app_port="${app_port:-8000}"

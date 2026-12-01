@@ -1,55 +1,12 @@
-<?php
-
-  include $_SERVER['DOCUMENT_ROOT'].'/server/funcs/access.php';
-  access('estoque_operacao', 'visualizar');
-
-?>
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Início do estoque - Aloha System</title>
-  <link rel="stylesheet" href="/libs/bootstrap/bootstrap.css">
-</head>
-<body>
-  <main class="container-fluid px-4 pb-5">
-    <div class="py-4">
-      <h1 class="h3 mb-1"><i class="fas fa-boxes-stacked me-2" aria-hidden="true"></i>Estoque</h1>
-      <p class="text-body-secondary mb-0">O que você precisa registrar?</p>
-    </div>
-
-    <div class="row g-3 g-lg-4">
-      <div class="col-12 col-md-6 col-xl-4">
-        <a class="btn btn-primary w-100 h-100 text-start p-4" href="/app/?estoque/entrada-carrinho" target="_top">
-          <span class="d-flex flex-column gap-3">
-            <i class="fas fa-cart-plus fs-1" aria-hidden="true"></i>
-            <span><span class="d-block fs-4 fw-semibold">Dar entrada em pacotes</span><span class="d-block mt-1">Registrar um carrinho colocado na câmara fria.</span></span>
-            <span class="align-self-end fs-5">Começar <i class="fas fa-arrow-right ms-1" aria-hidden="true"></i></span>
-          </span>
-        </a>
-      </div>
-      <div class="col-12 col-md-6 col-xl-4">
-        <a class="btn btn-outline-primary w-100 h-100 text-start p-4" href="/app/?estoque/saida-concentrado" target="_top">
-          <span class="d-flex flex-column gap-3">
-            <i class="fas fa-flask fs-1" aria-hidden="true"></i>
-            <span><span class="d-block fs-4 fw-semibold">Dar saída em concentrado</span><span class="d-block mt-1">Registrar a quantidade de concentrado retirada.</span></span>
-            <span class="align-self-end fs-5">Começar <i class="fas fa-arrow-right ms-1" aria-hidden="true"></i></span>
-          </span>
-        </a>
-      </div>
-      <div class="col-12 col-md-6 col-xl-4">
-        <a class="btn btn-outline-primary w-100 h-100 text-start p-4" href="/app/?estoque/saida-bobina" target="_top">
-          <span class="d-flex flex-column gap-3">
-            <i class="fas fa-scroll fs-1" aria-hidden="true"></i>
-            <span><span class="d-block fs-4 fw-semibold">Dar saída em bobina</span><span class="d-block mt-1">Registrar a quantidade de bobina retirada.</span></span>
-            <span class="align-self-end fs-5">Começar <i class="fas fa-arrow-right ms-1" aria-hidden="true"></i></span>
-          </span>
-        </a>
-      </div>
-    </div>
-  </main>
-  <script src="/libs/bootstrap/bootstrap.js"></script>
-  <script src="/libs/font-aweresome/font-aweresome.js"></script>
-</body>
-</html>
+<?php include $_SERVER['DOCUMENT_ROOT'].'/server/funcs/access.php'; access('estoque_operacao','visualizar'); ?>
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Produção - Aloha System</title><link rel="stylesheet" href="/libs/bootstrap/bootstrap.css"><style>
+body{background:#f4f6f8}.hero-produção{background:var(--tema,#f8f9fa);transition:background .4s}.eventos-timeline{position:relative;padding-left:2rem}.eventos-timeline:before{content:"";position:absolute;left:.65rem;top:.5rem;bottom:.5rem;width:2px;background:#dee2e6}.evento{position:relative;margin-bottom:1rem}.evento:before{content:"";position:absolute;left:-1.72rem;top:.5rem;width:12px;height:12px;border-radius:50%;background:var(--ponto,#0d6efd);border:2px solid white;box-shadow:0 0 0 1px var(--ponto,#0d6efd)}.alerta-fullscreen{position:fixed;inset:0;background:#fff;z-index:1100;display:flex;align-items:center;justify-content:center}.alerta-card{width:min(760px,94vw);box-shadow:0 1rem 4rem #0003}.inicio-colab{max-height:260px;overflow:auto}
+</style></head><body><main class="container-fluid px-3 px-lg-4 py-3">
+<div id="painel-loading" class="text-center py-5">Carregando painel…</div><div id="painel-error" class="alert alert-danger d-none"></div>
+<section id="preproducao" class="card shadow-sm d-none"><div class="card-body p-4 p-lg-5"><div class="text-uppercase small text-primary fw-bold">Pré-produção</div><h1 class="display-6 fw-bold mt-2">Iniciar produção</h1><p class="text-secondary">Selecione seu turno e confirme quem está trabalhando.</p><div class="row g-3"><div class="col-12 col-lg-5"><label class="form-label" for="turno-escolhido">Seu turno</label><select class="form-select form-select-lg" id="turno-escolhido"></select></div><div class="col-12"><label class="form-label">Equipe presente</label><div id="equipe-presenca" class="inicio-colab border rounded p-3"></div></div><div class="col-12"><button id="iniciar-producao" class="btn btn-primary btn-lg px-5">Iniciar produção</button></div></div></div></section>
+<section id="dashboard-gerente" class="d-none"><header class="hero-produção rounded-4 p-4 p-lg-5 mb-4 shadow-sm"><div class="d-flex flex-wrap justify-content-between align-items-start gap-3"><div><div class="small text-uppercase fw-bold opacity-75" id="nome-fabrica"></div><h1 class="display-6 fw-bold mb-1" id="nome-turno">Produção</h1><div id="turno-status" class="fs-5"></div><div id="turno-equipe" class="mt-2"></div><div id="produto-atual" class="small fw-semibold mt-2"></div></div><div class="d-flex flex-wrap gap-2"><button id="pausa-btn" class="btn btn-light btn-lg">Iniciar almoço</button><button id="retorno-btn" class="btn btn-outline-dark btn-lg d-none">Voltei do almoço</button><button id="encerrar-btn" class="btn btn-dark btn-lg">Encerrar turno</button></div></div></header>
+<div class="row g-3 mb-4"><div class="col-12 col-lg-4"><article class="card h-100 shadow-sm"><div class="card-body"><div class="small text-secondary">Produzido neste turno</div><div class="display-5 fw-bold"><span id="total-turno">0</span> <span class="fs-5 fw-normal">pacotes</span></div></div></article></div><div class="col-12 col-lg-8"><article class="card h-100 shadow-sm"><div class="card-body"><div class="small text-secondary mb-2">Por sabor</div><div id="totais-sabores" class="d-flex flex-wrap gap-2"></div></div></article></div></div>
+<section class="mb-4"><h2 class="h4">Ações rápidas</h2><div class="row g-3"><div class="col-12 col-md-4"><a class="btn btn-primary w-100 p-4 text-start" href="/app/?estoque/entrada-carrinho" target="_top"><i class="fas fa-cart-plus fs-2 d-block mb-2"></i><span class="fs-5 fw-semibold">Lançar carrinho</span></a></div><div class="col-12 col-md-4"><a class="btn btn-outline-primary w-100 p-4 text-start" href="/app/?estoque/saida-bobina" target="_top"><i class="fas fa-scroll fs-2 d-block mb-2"></i><span class="fs-5 fw-semibold">Saída de bobina</span></a></div><div class="col-12 col-md-4"><a class="btn btn-outline-primary w-100 p-4 text-start" href="/app/?estoque/saida-concentrado" target="_top"><i class="fas fa-flask fs-2 d-block mb-2"></i><span class="fs-5 fw-semibold">Saída de concentrado</span></a></div></div></section>
+<section class="card shadow-sm"><div class="card-header bg-white"><h2 class="h4 mb-0">Linha do tempo do turno</h2><div class="small text-secondary">Intervalos proporcionais ao tempo · eventos automáticos identificados</div></div><div class="card-body"><div id="linha-tempo" class="eventos-timeline"></div></div></section></section>
+</main><div id="alerta-tela" class="alerta-fullscreen d-none" role="alertdialog" aria-modal="true"><div class="alert alert-warning alerta-card p-4 p-lg-5 mb-0"><div class="display-4 mb-3"><i class="fas fa-bell"></i></div><h2 id="alerta-titulo" class="display-6 fw-bold"></h2><p id="alerta-mensagem" class="fs-4"></p><div id="alerta-acoes" class="d-grid gap-2"></div></div></div>
+<script src="/libs/bootstrap/bootstrap.js"></script><script src="/libs/jquery/jquery.js"></script><script src="/libs/font-aweresome/font-aweresome.js"></script><script src="./assets/js/painel-gerente.js?v=20261201-1"></script></body></html>

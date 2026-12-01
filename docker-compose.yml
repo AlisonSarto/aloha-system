@@ -13,6 +13,19 @@ services:
     env_file:
       - .env
     restart: unless-stopped
+  scheduler:
+    build:
+      context: .
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - .:/var/www/html
+    env_file:
+      - .env
+    entrypoint: ["/bin/sh", "-c"]
+    command: "while true; do php /var/www/html/server/cron/producao.php || true; sleep 30; done"
+    restart: unless-stopped
   db:
     image: mysql:8.0
     env_file:

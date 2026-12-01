@@ -30,6 +30,7 @@
       }
 
       //? Deleta o usuário
+      $conn->query("UPDATE producao_turnos SET ativo = 0 WHERE gerente_id = '$id'");
       $sql = "DELETE FROM usuarios WHERE id = '$id'";
       $res = $conn->query($sql);
 

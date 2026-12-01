@@ -134,6 +134,7 @@ function desenharMarcas() {
                 <div class="small text-uppercase fw-semibold text-body-secondary mb-1">Produtos finais · pacotes</div>
                 <div>${escaparHtml(marca.grupo_pacotes_nome)} <span class="small text-body-secondary">(ID ${escaparHtml(marca.grupo_pacotes_id)})</span></div>
                 <button type="button" class="btn btn-sm btn-link px-0 consultar-produtos" data-id="${marca.id}" data-categoria="pacotes">Consultar produtos</button>
+                <button type="button" class="btn btn-sm btn-link px-2 configurar-cores" data-id="${marca.id}">Configurar cores dos sabores</button>
               </div>
               <div class="col-12 col-md-6">
                 <div class="small text-uppercase fw-semibold text-body-secondary mb-1">Matéria-prima · bobinas</div>
@@ -266,4 +267,26 @@ $(document).on('click', '.consultar-produtos', function() {
       $('#produtos-lista').html(`<div class="alert alert-danger" role="alert">${escaparHtml(texto)}</div>`);
     }
   });
+});
+
+$(document).on('click', '.configurar-cores', function() {
+  var marcaId = Number($(this).data('id'));
+  $('#produtos-lista').html('<div class="alert alert-info">Carregando sabores e cores…</div>');
+  $.getJSON('/api/producao/cores', { marca_id: marcaId }).done(function(data) {
+    var html = '<section class="card"><div class="card-header">Cor de cada sabor</div><div class="card-body table-responsive"><table class="table align-middle"><thead><tr><th>Sabor/produto</th><th>Cor da dashboard</th><th></th></tr></thead><tbody>';
+    $.each(data.produtos || [], function(_, produto) {
+      html += `<tr><th>${escaparHtml(produto.nome)}</th><td><input type="color" class="form-control form-control-color cor-produto" value="${escaparHtml(produto.cor)}" title="Escolha a cor"></td><td><button class="btn btn-sm btn-primary salvar-cor-produto" data-marca="${marcaId}" data-id="${escaparHtml(produto.id)}" data-nome="${escaparHtml(produto.nome)}">Salvar</button></td></tr>`;
+    });
+    html += '</tbody></table><p class="small text-secondary mb-0">As cores são guardadas no Aloha System; os produtos continuam vindo do Gestão Click.</p></div></section>';
+    $('#produtos-lista').html(html);
+  }).fail(function(xhr) {
+    $('#produtos-lista').html(`<div class="alert alert-danger">${escaparHtml(xhr.responseJSON?.message || 'Não foi possível consultar os sabores.')}</div>`);
+  });
+});
+
+$(document).on('click', '.salvar-cor-produto', function() {
+  var row = $(this).closest('tr');
+  $.post('/api/producao/cores', { marca_id: $(this).data('marca'), produto_id: $(this).data('id'), produto_nome: $(this).data('nome'), cor: row.find('.cor-produto').val() })
+    .done(function(data) { mensagemMarcas(data.message, 'success'); })
+    .fail(function(xhr) { mensagemMarcas(xhr.responseJSON?.message || 'Não foi possível salvar a cor.', 'danger'); });
 });
