@@ -1,4 +1,15 @@
 <?php
+set_error_handler(static function(int $severity,string $message,string $file,int $line): bool {
+ if(!(error_reporting()&$severity))return false;
+ throw new ErrorException($message,0,$severity,$file,$line);
+});
+set_exception_handler(static function(Throwable $e): void {
+ global $conn;
+ if(isset($conn)&&$conn instanceof mysqli){try{$conn->rollback();}catch(Throwable $ignored){}}
+ error_log('[producao-acao] '.$e->getMessage().' em '.$e->getFile().':'.$e->getLine());
+ if(!headers_sent()){http_response_code(500);header('Content-Type: application/json; charset=utf-8');}
+ echo json_encode(['status'=>500,'message'=>'Falha ao processar a ação de produção. Tente novamente; se persistir, informe o administrador.'],JSON_UNESCAPED_UNICODE);
+});
 include $_SERVER['DOCUMENT_ROOT'].'/server/funcs/access.php'; accessApi('estoque_operacao','adicionar');
 include_once $_SERVER['DOCUMENT_ROOT'].'/server/funcs/estoque.php'; include_once $_SERVER['DOCUMENT_ROOT'].'/server/funcs/producao.php';
 if($_SERVER['REQUEST_METHOD']!=='POST')send(['status'=>405,'message'=>'Método não aceitado']);
@@ -6,9 +17,13 @@ $f=estoqueFabricaAtual($conn);$fid=(int)$f['id'];$uid=(int)$_SESSION['id'];$acao
 if($acao==='iniciar'){
  if($run)producaoJson(['message'=>'Você já tem uma execução ativa.'],409);
  $turno=(int)($_POST['turno_id']??0);$s=$conn->prepare('SELECT id,nome FROM producao_turnos WHERE id=? AND fabrica_id=? AND gerente_id=? AND ativo=1');$s->bind_param('iii',$turno,$fid,$uid);$s->execute();$t=$s->get_result()->fetch_assoc();if(!$t)producaoJson(['message'=>'Turno inválido ou sem acesso.'],403);
- $ids=$_POST['pessoas']??[];if(!is_array($ids))$ids=[];$ids=array_values(array_unique(array_filter(array_map('intval',$ids),static fn($id)=>$id>0)));$conn->begin_transaction();$lock=$conn->prepare('SELECT id FROM usuarios WHERE id=? FOR UPDATE');$lock->bind_param('i',$uid);$lock->execute();$recheck=producaoExecucaoAtiva($conn,$uid,$fid);if($recheck){$conn->rollback();producaoJson(['message'=>'Você já tem uma execução ativa.'],409);}$s=$conn->prepare("INSERT INTO producao_execucoes (turno_id,fabrica_id,gerente_id,inicio,status) VALUES (?,?,?,NOW(),'ativa')");$s->bind_param('iii',$turno,$fid,$uid);if(!$s->execute()){$conn->rollback();producaoJson(['message'=>'Não foi possível iniciar o turno.'],500);}$eid=(int)$conn->insert_id;
- $s=$conn->prepare('SELECT pessoa_id FROM producao_turno_pessoas WHERE turno_id=?');$s->bind_param('i',$turno);$s->execute();$allowed=array_map('intval',array_column($s->get_result()->fetch_all(MYSQLI_ASSOC),'pessoa_id'));$ins=$conn->prepare('INSERT INTO producao_execucao_pessoas (execucao_id,pessoa_id,presente) SELECT ?,id,1 FROM producao_pessoas WHERE id=? AND fabrica_id=? AND ativo=1');foreach($ids as $person){if(in_array($person,$allowed,true)){$ins->bind_param('iii',$eid,$person,$fid);if(!$ins->execute()){$conn->rollback();producaoJson(['message'=>'Não foi possível salvar a equipe presente.'],500);}}}
- producaoEvento($conn,$eid,'inicio','Início do turno',$t['nome']);$conn->commit();producaoJson(['message'=>'Produção iniciada.','execucao_id'=>$eid]);
+ $ids=$_POST['pessoas']??[];if(!is_array($ids))$ids=[];$ids=array_values(array_unique(array_filter(array_map('intval',$ids),static fn($id)=>$id>0)));
+ try{
+  $conn->begin_transaction();$lock=$conn->prepare('SELECT id FROM usuarios WHERE id=? FOR UPDATE');$lock->bind_param('i',$uid);$lock->execute();$lockedUser=$lock->get_result()->fetch_assoc();if(!$lockedUser)throw new RuntimeException('Gerente não encontrado para iniciar a produção.');$recheck=producaoExecucaoAtiva($conn,$uid,$fid);if($recheck){$conn->rollback();producaoJson(['message'=>'Você já tem uma execução ativa.'],409);}$s=$conn->prepare("INSERT INTO producao_execucoes (turno_id,fabrica_id,gerente_id,inicio,status) VALUES (?,?,?,NOW(),'ativa')");$s->bind_param('iii',$turno,$fid,$uid);$s->execute();$eid=(int)$conn->insert_id;
+  $s=$conn->prepare('SELECT pessoa_id FROM producao_turno_pessoas WHERE turno_id=?');$s->bind_param('i',$turno);$s->execute();$allowed=array_map('intval',array_column($s->get_result()->fetch_all(MYSQLI_ASSOC),'pessoa_id'));$ins=$conn->prepare('INSERT INTO producao_execucao_pessoas (execucao_id,pessoa_id,presente) SELECT ?,id,1 FROM producao_pessoas WHERE id=? AND fabrica_id=? AND ativo=1');foreach($ids as $person){if(in_array($person,$allowed,true)){$ins->bind_param('iii',$eid,$person,$fid);$ins->execute();}}
+  producaoEvento($conn,$eid,'inicio','Início do turno',$t['nome']);$conn->commit();
+ }catch(Throwable $e){error_log('[producao-iniciar] usuario='.$uid.' turno='.$turno.' erro='.$e->getMessage());try{$conn->rollback();}catch(Throwable $rollbackError){error_log('[producao-iniciar-rollback] usuario='.$uid.' erro='.$rollbackError->getMessage());}producaoJson(['message'=>'Falha ao registrar o início da produção. Tente novamente; se persistir, informe o administrador.'],500);}
+ producaoJson(['message'=>'Produção iniciada.','execucao_id'=>$eid]);
 }
 if(!$run)producaoJson(['message'=>'Inicie uma produção antes de continuar.'],409);$eid=(int)$run['id'];
 if($acao==='encerrar'){$s=$conn->prepare("UPDATE producao_execucoes SET status='encerrada',fim=NOW() WHERE id=? AND status IN ('ativa','pausa')");$s->bind_param('i',$eid);$s->execute();if($s->affected_rows)producaoEvento($conn,$eid,'fim','Fim do turno','',false,'fim:'.$eid);producaoJson(['message'=>'Turno encerrado.']);}
