@@ -24,7 +24,8 @@ services:
     env_file:
       - .env
     entrypoint: ["/bin/sh", "-c"]
-    command: "while true; do php /var/www/html/server/cron/producao.php || true; sleep 30; done"
+    command:
+      - "while true; do php /var/www/html/server/cron/producao.php || true; sleep 30; done"
     restart: unless-stopped
   db:
     image: mysql:8.0

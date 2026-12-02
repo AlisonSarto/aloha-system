@@ -6,12 +6,31 @@ if($_SERVER['REQUEST_METHOD']==='GET'){
  $p=$conn->prepare('SELECT id,nome,ativo FROM producao_pessoas WHERE fabrica_id=? ORDER BY nome');$p->bind_param('i',$fid);$p->execute();$people=$p->get_result()->fetch_all(MYSQLI_ASSOC);
  $s=$conn->prepare("SELECT t.*,COALESCE(u.nome,'Gerente removido') gerente_nome FROM producao_turnos t LEFT JOIN usuarios u ON u.id=t.gerente_id WHERE t.fabrica_id=? ORDER BY t.nome");$s->bind_param('i',$fid);$s->execute();$shifts=$s->get_result()->fetch_all(MYSQLI_ASSOC);
  foreach($shifts as &$turn){$q=$conn->prepare('SELECT p.id,p.nome FROM producao_turno_pessoas tp JOIN producao_pessoas p ON p.id=tp.pessoa_id WHERE tp.turno_id=? ORDER BY p.nome');$q->bind_param('i',$turn['id']);$q->execute();$turn['pessoas']=$q->get_result()->fetch_all(MYSQLI_ASSOC);}unset($turn);
- $a=$conn->prepare('SELECT id,codigo,titulo,mensagem,tipo,habilitado,minuto_tolerancia,minutos_resposta,horario,recorrencia,chave_sistema FROM producao_alertas WHERE fabrica_id=? ORDER BY chave_sistema DESC,titulo');$a->bind_param('i',$fid);$a->execute();$alerts=$a->get_result()->fetch_all(MYSQLI_ASSOC);
+ $a=$conn->prepare("SELECT id,codigo,titulo,mensagem,tipo,habilitado,minuto_tolerancia,minutos_resposta,horario,recorrencia,chave_sistema FROM producao_alertas WHERE fabrica_id=? AND (chave_sistema=1 OR (tipo<>'imediato' AND horario IS NOT NULL)) ORDER BY chave_sistema DESC,titulo");$a->bind_param('i',$fid);$a->execute();$alerts=$a->get_result()->fetch_all(MYSQLI_ASSOC);
  $u=$conn->prepare('SELECT u.id,u.nome FROM usuarios u JOIN fabrica_usuarios fu ON fu.usuario_id=u.id WHERE fu.fabrica_id=? ORDER BY u.nome');$u->bind_param('i',$fid);$u->execute();$managers=$u->get_result()->fetch_all(MYSQLI_ASSOC);
- send(['status'=>200,'pessoas'=>$people,'turnos'=>$shifts,'alertas'=>$alerts,'gerentes'=>$managers]);
+ $r=$conn->prepare("SELECT e.id,e.status,e.inicio,t.nome turno_nome,COALESCE(u.nome,'Gerente removido') gerente_nome,(SELECT COUNT(*) FROM producao_execucao_pessoas ep WHERE ep.execucao_id=e.id AND ep.presente=1) presentes FROM producao_execucoes e JOIN producao_turnos t ON t.id=e.turno_id LEFT JOIN usuarios u ON u.id=e.gerente_id WHERE e.fabrica_id=? AND e.status IN ('ativa','pausa') ORDER BY e.inicio DESC,e.id DESC");$r->bind_param('i',$fid);$r->execute();$runs=$r->get_result()->fetch_all(MYSQLI_ASSOC);
+ send(['status'=>200,'pessoas'=>$people,'turnos'=>$shifts,'alertas'=>$alerts,'gerentes'=>$managers,'execucoes_ativas'=>$runs]);
 }
 if($_SERVER['REQUEST_METHOD']!=='POST')send(['status'=>405,'message'=>'Método não aceitado']);
 $type=$_POST['tipo']??'';
+if($type==='alerta_imediato'){
+ $titulo=trim($_POST['titulo']??'');$mensagem=trim($_POST['mensagem']??'');$execucao=$_POST['execucao_id']??'todos';$minutos=(int)($_POST['minutos_resposta']??10);
+ if($titulo===''||$mensagem===''||strlen($titulo)>480||strlen($mensagem)>2000)send(['status'=>400,'message'=>'Informe um título (até 120 caracteres) e uma mensagem (até 500 caracteres).']);
+ if($minutos<1||$minutos>60)send(['status'=>400,'message'=>'O prazo para confirmação deve ficar entre 1 e 60 minutos.']);
+ try{
+  $conn->begin_transaction();
+  if($execucao==='todos'){$r=$conn->prepare("SELECT id FROM producao_execucoes WHERE fabrica_id=? AND status IN ('ativa','pausa') ORDER BY inicio DESC,id DESC FOR UPDATE");$r->bind_param('i',$fid);}
+  else{$execucaoId=(int)$execucao;$r=$conn->prepare("SELECT id FROM producao_execucoes WHERE id=? AND fabrica_id=? AND status IN ('ativa','pausa') FOR UPDATE");$r->bind_param('ii',$execucaoId,$fid);}
+  $r->execute();$runIds=array_map('intval',array_column($r->get_result()->fetch_all(MYSQLI_ASSOC),'id'));
+  if(!$runIds){$conn->rollback();send(['status'=>409,'message'=>'Não há turnos ativos no destino selecionado.']);}
+  if($execucao!=='todos'&&count($runIds)!==1){$conn->rollback();send(['status'=>409,'message'=>'Esse turno não está mais ativo. Atualize a lista e tente novamente.']);}
+  $a=$conn->prepare("INSERT INTO producao_alertas (fabrica_id,codigo,titulo,mensagem,tipo,habilitado,minuto_tolerancia,minutos_resposta,horario,recorrencia,alvo_automatico,chave_sistema) VALUES (?,NULL,?,?,'imediato',1,0,?,NULL,'diaria',NULL,0)");$a->bind_param('issi',$fid,$titulo,$mensagem,$minutos);$a->execute();$alertaId=(int)$conn->insert_id;
+  $o=$conn->prepare("INSERT INTO producao_alerta_ocorrencias (alerta_id,execucao_id,chave_ocorrencia,estado,criado_em,notificar_em,vence_em) VALUES (?,?,?,'pendente',NOW(),NOW(),DATE_ADD(NOW(),INTERVAL ? MINUTE))");
+  foreach($runIds as $runId){$chave='imediato:'.$alertaId.':'.$runId;$o->bind_param('iisi',$alertaId,$runId,$chave,$minutos);$o->execute();}
+  $conn->commit();
+ }catch(Throwable $e){try{$conn->rollback();}catch(Throwable $rollbackError){}error_log('[producao-alerta-imediato] fabrica='.$fid.' erro='.$e->getMessage());send(['status'=>500,'message'=>'Não foi possível enviar o alerta imediato.']);}
+ send(['status'=>200,'message'=>'Alerta enviado para '.count($runIds).' turno(s) ativo(s).','enviados'=>count($runIds)]);
+}
 if($type==='pessoa'){$id=(int)($_POST['id']??0);$nome=trim($_POST['nome']??'');$ativo=(int)($_POST['ativo']??1);if($nome==='')send(['status'=>400,'message'=>'Informe o nome.']);if($id){$s=$conn->prepare('UPDATE producao_pessoas SET nome=?,ativo=? WHERE id=? AND fabrica_id=?');$s->bind_param('siii',$nome,$ativo,$id,$fid);}else{$s=$conn->prepare('INSERT INTO producao_pessoas (fabrica_id,nome,ativo,criado_em) VALUES (?,?,1,NOW())');$s->bind_param('is',$fid,$nome);}if(!$s->execute())send(['status'=>500,'message'=>'Não foi possível salvar a pessoa.']);send(['status'=>200,'message'=>'Pessoa salva.']);}
 if($type==='turno'){$id=(int)($_POST['id']??0);$nome=trim($_POST['nome']??'');$gerente=(int)($_POST['gerente_id']??0);$inicio=$_POST['inicio']??'';$fim=$_POST['fim']??'';$almocoInicio=($_POST['almoco_inicio']??'')?:null;$almocoFim=($_POST['almoco_fim']??'')?:null;$ativo=(int)($_POST['ativo']??1);$pessoas=$_POST['pessoas']??[];
  if($nome===''||!preg_match('/^([01]\d|2[0-3]):[0-5]\d$/',$inicio)||!preg_match('/^([01]\d|2[0-3]):[0-5]\d$/',$fim)||$inicio===$fim||($almocoInicio&&!$almocoFim)||(!$almocoInicio&&$almocoFim))send(['status'=>400,'message'=>'Preencha nome e horários válidos; início e fim do turno devem ser diferentes e almoço exige início e fim.']);
