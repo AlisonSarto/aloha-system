@@ -70,7 +70,8 @@ compose_in "$staging" build app scheduler
 
 db_container="$(compose_in "$project" ps -q db)"
 test -n "$db_container"
-docker exec "$db_container" sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" exec mysqldump --single-transaction --no-tablespaces --routines --triggers --events --hex-blob --set-gtid-purged=OFF -h 127.0.0.1 -P 3306 -u"$MYSQL_USER" "$MYSQL_DATABASE"' | gzip -1 > "$backup/database.sql.gz"
+docker exec "$db_container" sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql --protocol=TCP --host=127.0.0.1 --port=3306 -u"$MYSQL_USER" "$MYSQL_DATABASE" -e "SELECT 1" >/dev/null'
+docker exec "$db_container" sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" exec mysqldump --protocol=TCP --host=127.0.0.1 --port=3306 --single-transaction --no-tablespaces --routines --triggers --events --hex-blob --set-gtid-purged=OFF -u"$MYSQL_USER" "$MYSQL_DATABASE"' | gzip -1 > "$backup/database.sql.gz"
 gzip -t "$backup/database.sql.gz"
 
 # Verify that the SQL backup restores into an isolated MySQL instance.
