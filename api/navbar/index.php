@@ -21,6 +21,7 @@
     $cargo = $_SESSION['cargo'];
     $access = $_SESSION['cargo']['access'] ?? [];
     $admin = $cargo['nome'] == 'Admin' ? true : false;
+    $menuHabilitado = ($cargo['nome'] ?? '') !== 'Gerente';
     $setupCompleto = fabricaVerificarSetup($conn);
 
     if ($setupCompleto === false) {
@@ -38,11 +39,12 @@
         'status' => 200,
         'message' => 'Configuração inicial pendente',
         'setup_required' => true,
-        'navbar' => $navbar
+        'navbar' => $navbar,
+        'menu_habilitado' => $menuHabilitado
       ]);
     }
 
-    if ($admin === false && hasAccess($conn, (int) $_SESSION['cargo']['id'], 'estoque', 'visualizar')) {
+    if ($menuHabilitado && $admin === false && hasAccess($conn, (int) $_SESSION['cargo']['id'], 'estoque', 'visualizar')) {
       $navbar[] = [ 'type' => 'collapse', 'title' => 'Operações', 'icon' => 'boxes-stacked', 'pages' => [
         [ 'type' => 'link', 'title' => 'Início', 'icon' => 'house', 'path' => 'estoque' ],
         [ 'type' => 'link', 'title' => 'Entrada de carrinhos', 'icon' => 'cart-plus', 'path' => 'estoque/entrada-carrinho' ],
@@ -92,7 +94,8 @@
     send([
       'status' => 200,
       'message' => 'Navbar carregada com sucesso',
-      'navbar' => $navbar
+      'navbar' => $navbar,
+      'menu_habilitado' => $menuHabilitado
     ]);
 
   }else {

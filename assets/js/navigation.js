@@ -9,7 +9,11 @@ $(document).ready(function () {
 
   }else {
     //? Se não existir, clica no primeiro link
-    $('a.navigation').first().click();
+    if ($('body').hasClass('sb-topbar-only')) {
+      iframe('/app/pages/estoque');
+    } else {
+      $('a.navigation').first().click();
+    }
   }
 
 });
@@ -83,7 +87,8 @@ function iframe(url) {
 
   //? Verifica se a url existe no menu
   link = url.replace('/pages/', '/?');
-  if ($(`a.navigation[href='${link}']`).length == 0) {
+  var rotaOperacionalGerente = $('body').hasClass('sb-topbar-only') && /^\/app\/pages\/estoque(?:\/|$)/.test(url);
+  if ($(`a.navigation[href='${link}']`).length == 0 && !rotaOperacionalGerente) {
 
     //? Se não existir, clica no primeiro link
     $('a.navigation').first().click();

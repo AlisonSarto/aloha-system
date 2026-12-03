@@ -1,7 +1,7 @@
 $(document).ready(function () {
 
   var script = document.createElement('script');
-  script.src = '/assets/js/navigation.js?v=20261114-3';
+  script.src = '/assets/js/navigation.js?v=20261203-1';
   document.head.appendChild(script);
 
   $('body').addClass('sb-nav-fixed');
@@ -13,7 +13,7 @@ $(document).ready(function () {
         <img src="/assets/imgs/logo.png" alt="Aloha System" class="mx-4" width="145">
       </a>
 
-      <button class="btn btn-link - order-1 order-lg-0 - me-4 me-lg-0" id="sidebarToggle"><i class="fas fa-bars"></i></button>
+      __MENU_TOGGLE__
 
       <div class="d-none d-md-inline-block - ms-auto"></div>
 
@@ -52,12 +52,13 @@ $(document).ready(function () {
   `;
 
   $.ajax({
-    url: '/api/navbar/?v=20261114-2',
+    url: '/api/navbar/?v=20261203-1',
     type: 'GET',
     cache: false,
     async: false,
     success: function (data) {
       navbarList = data.navbar;
+      menuHabilitado = data.menu_habilitado !== false;
     },
     error: function (data) {
       status = data.responseJSON.status;
@@ -69,7 +70,10 @@ $(document).ready(function () {
     }
   });
 
-  slidebar = createList(navbarList);
+  navbar = navbar.replace('__MENU_TOGGLE__', menuHabilitado ? '<button class="btn btn-link order-1 order-lg-0 me-4 me-lg-0" id="sidebarToggle" aria-label="Abrir menu"><i class="fas fa-bars"></i></button>' : '');
+  if (!menuHabilitado) $('body').addClass('sb-topbar-only').removeClass('sb-sidenav-toggled');
+
+  slidebar = menuHabilitado ? createList(navbarList) : '';
 
   main = $('main').html();
 
@@ -79,7 +83,7 @@ $(document).ready(function () {
 
     <div id="layoutSidenav">
 
-      <div id="slidebar">
+      ${menuHabilitado ? `<div id="slidebar">
         <nav class="sb-sidenav accordion sb-sidenav-dark" id="sidenavAccordion">
           <div class="sb-sidenav-menu">
             <div class="nav pt-4">
@@ -87,7 +91,7 @@ $(document).ready(function () {
             </div>
           </div>
         </nav>
-      </div>
+      </div>` : ''}
 
       <div id="layoutSidenav_content">
         ${main}
@@ -99,9 +103,9 @@ $(document).ready(function () {
 
   $('body').html(page);
 
-  if (localStorage.getItem('alohaSidebarToggled') === 'true') {
+  if (menuHabilitado && localStorage.getItem('alohaSidebarToggled') === 'true') {
     $('body').addClass('sb-sidenav-toggled');
-  } else if (localStorage.getItem('alohaSidebarToggled') === 'false') {
+  } else if (menuHabilitado && localStorage.getItem('alohaSidebarToggled') === 'false') {
     $('body').removeClass('sb-sidenav-toggled');
   }
 
