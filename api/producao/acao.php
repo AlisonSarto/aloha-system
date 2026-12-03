@@ -26,6 +26,8 @@ if($acao==='iniciar'){
  producaoJson(['message'=>'Produção iniciada.','execucao_id'=>$eid]);
 }
 if(!$run)producaoJson(['message'=>'Inicie uma produção antes de continuar.'],409);$eid=(int)$run['id'];
+producaoSincronizarFotosValidade($conn,$run);
+if(producaoFotosValidadePendentes($conn,$eid))producaoJson(['message'=>'Envie a foto da etiqueta de validade pendente antes de continuar.'],423);
 if($acao==='encerrar'){$s=$conn->prepare("UPDATE producao_execucoes SET status='encerrada',fim=NOW() WHERE id=? AND status IN ('ativa','pausa')");$s->bind_param('i',$eid);$s->execute();if($s->affected_rows)producaoEvento($conn,$eid,'fim','Fim do turno','',false,'fim:'.$eid);producaoJson(['message'=>'Turno encerrado.']);}
 if($acao==='almoco') {if(empty($run['almoco_inicio']))producaoJson(['message'=>'Este turno não tem horário de almoço configurado.'],400);$s=$conn->prepare("UPDATE producao_execucoes SET status='pausa' WHERE id=? AND status='ativa'");$s->bind_param('i',$eid);$s->execute();if(!$s->affected_rows)producaoJson(['message'=>'O turno já está em pausa.'],409);producaoEvento($conn,$eid,'pausa','Início do almoço','',false,'pausa:'.$eid);producaoJson(['message'=>'Almoço iniciado.']);}
  if($acao==='retorno'){$s=$conn->prepare("UPDATE producao_execucoes SET status='ativa' WHERE id=? AND status='pausa'");$s->bind_param('i',$eid);$s->execute();if(!$s->affected_rows)producaoJson(['message'=>'O turno não está em pausa.'],409);producaoEvento($conn,$eid,'retorno','Fim do almoço','',false,'retorno:'.$eid);producaoJson(['message'=>'Retorno registrado.']);}

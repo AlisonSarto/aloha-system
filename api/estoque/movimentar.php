@@ -12,6 +12,8 @@
   $execucao = producaoExecucaoAtiva($conn, $usuarioId, $fabricaId);
   if (!$execucao || $execucao['status'] !== 'ativa') send(['status' => 409, 'message' => 'Inicie ou retome uma produção antes de registrar operações']);
   $execucaoId = (int) $execucao['id'];
+  producaoSincronizarFotosValidade($conn, $execucao);
+  if (producaoFotosValidadePendentes($conn, $execucaoId)) send(['status' => 423, 'message' => 'Envie a foto da etiqueta de validade pendente antes de registrar outra operação']);
   $pendente = $conn->prepare("SELECT 1 FROM producao_alerta_ocorrencias WHERE execucao_id=? AND estado='pendente' AND notificar_em<=NOW() LIMIT 1");
   $pendente->bind_param('i', $execucaoId); $pendente->execute();
   if ($pendente->get_result()->num_rows) send(['status' => 423, 'message' => 'Responda ao aviso do turno antes de registrar outra operação']);

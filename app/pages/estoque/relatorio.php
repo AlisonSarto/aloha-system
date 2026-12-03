@@ -42,6 +42,10 @@
         <div id="timeline-producao" aria-live="polite"><div class="text-center text-body-secondary py-4">Carregando...</div></div>
       </div>
     </section>
+    <section class="card mt-4" aria-labelledby="titulo-timeline-validade">
+      <div class="card-header"><h2 class="h5 mb-0" id="titulo-timeline-validade">Conferências de validade</h2></div>
+      <div class="card-body"><p class="small text-body-secondary">Fotos registradas e cobranças pendentes por gerente e horário previsto.</p><div id="timeline-validade" aria-live="polite"><div class="text-center text-body-secondary py-4">Carregando...</div></div></div>
+    </section>
   </main>
 
   <div class="modal fade" id="modal-foto-producao" tabindex="-1" aria-labelledby="titulo-modal-foto-producao" aria-hidden="true">
@@ -70,6 +74,6 @@
   <script src="/libs/bootstrap/bootstrap.js"></script>
   <script src="/libs/jquery/jquery.js"></script>
   <script src="/libs/font-aweresome/font-aweresome.js"></script>
-  <script src="./assets/js/relatorio.js?v=20261114-4"></script>
+  <script src="./assets/js/relatorio.js?v=20261203-1"></script>
 </body>
 </html>

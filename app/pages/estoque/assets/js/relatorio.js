@@ -1,4 +1,5 @@
 var entradasTimelineProducao = [];
+var fotosValidadeRelatorio = [];
 
 $(document).ready(function() {
   carregarRelatorioProducao();
@@ -75,6 +76,7 @@ function abrirConferenciaEntrada(indice) {
   if (!registro) return;
   var usuario = registro.usuario;
   var entrada = registro.entrada;
+  $('#titulo-modal-foto-producao').text('Conferir entrada');
   var detalhes = `${usuario.usuario_nome} · ${entrada.registrado_em} · ${entrada.produto_nome} · ${numeroRelatorio(entrada.quantidade)} pacotes`;
   $('#detalhes-modal-foto-producao').text(detalhes);
   if (entrada.foto_url) {
@@ -87,6 +89,22 @@ function abrirConferenciaEntrada(indice) {
     $('#sem-foto-modal-producao').removeClass('d-none');
   }
   bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-foto-producao')).show();
+}
+
+function desenharFotosValidade(fotos) {
+  fotosValidadeRelatorio = fotos || [];
+  if (!fotosValidadeRelatorio.length) {
+    $('#timeline-validade').html('<div class="text-center text-body-secondary py-4">Nenhuma cobrança de validade neste dia.</div>');
+    return;
+  }
+  var html = '<div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th>Horário previsto</th><th>Gerente</th><th>Turno</th><th>Status</th><th>Registro</th><th></th></tr></thead><tbody>';
+  $.each(fotosValidadeRelatorio, function(index, foto) {
+    var status = foto.status === 'Registrada' ? '<span class="badge text-bg-success">Registrada</span>' : '<span class="badge text-bg-warning">Pendente</span>';
+    var captura = foto.capturado_em ? escaparRelatorio(foto.capturado_em) : '—';
+    var acao = foto.foto_url ? `<button type="button" class="btn btn-sm btn-outline-primary foto-validade-ver" data-index="${index}">Ver foto</button>` : '—';
+    html += `<tr><td>${escaparRelatorio(foto.previsto_em)}</td><td>${escaparRelatorio(foto.gerente_nome)}</td><td>${escaparRelatorio(foto.turno_nome)}</td><td>${status}</td><td>${captura}</td><td>${acao}</td></tr>`;
+  });
+  $('#timeline-validade').html(html + '</tbody></table></div>');
 }
 
 $(document).on('click', '.timeline-point', function() {
@@ -112,14 +130,26 @@ function carregarRelatorioProducao() {
       $('#total-concentrado').text(formatoKgRelatorio(totais.concentrado_usado_g));
       $('#total-bobina').text(formatoKgRelatorio(totais.bobina_usada_g));
       desenharTimelineUsuarios(resposta.producao_por_usuario || []);
+      desenharFotosValidade(resposta.fotos_validade || []);
     },
     error: function(xhr) {
       var mensagem = xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : 'Não foi possível carregar o relatório.';
       $('#mensagem-relatorio').removeClass('d-none alert-success alert-warning').addClass('alert-danger').text(mensagem);
       $('#timeline-producao').html('<div class="text-center text-body-secondary py-4">Erro ao carregar a produção.</div>');
+      $('#timeline-validade').html('<div class="text-center text-body-secondary py-4">Erro ao carregar as conferências de validade.</div>');
     },
     complete: function() {
       botao.prop('disabled', false).text('Ver produção');
     }
   });
 }
+
+$(document).on('click', '.foto-validade-ver', function() {
+  var foto = fotosValidadeRelatorio[Number($(this).data('index'))];
+  if (!foto || !foto.foto_url) return;
+  $('#titulo-modal-foto-producao').text('Foto da validade');
+  $('#detalhes-modal-foto-producao').text(`${foto.gerente_nome} · ${foto.turno_nome} · Prevista ${foto.previsto_em} · Registrada ${foto.capturado_em}`);
+  $('#sem-foto-modal-producao').addClass('d-none');
+  $('#imagem-modal-foto-producao').attr({src: foto.foto_url, alt: `Foto da validade registrada por ${foto.gerente_nome}`}).removeClass('d-none');
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-foto-producao')).show();
+});
