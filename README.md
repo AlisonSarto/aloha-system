@@ -53,4 +53,4 @@ Configure estes secrets no GitHub Environment `production` (podem ser compartilh
 - `DEPLOY_SSH_PRIVATE_KEY` — chave privada de deploy
 - `DEPLOY_SSH_KNOWN_HOSTS` — chave pública do servidor previamente verificada
 
-Os backups do banco, das fotos e do `.env` ficam em `~/Dev/aloha-system-backups/`; cada deploy preserva também o diretório de código anterior em `~/Dev/aloha-system.rollback-*`.
+Os backups do banco, das fotos e do `.env` ficam em `~/Dev/aloha-system-backups/`. Depois de um deploy bem-sucedido, os diretórios temporários `aloha-system.next-*` e `aloha-system.rollback-*` são removidos de `~/Dev/`; se o deploy falhar depois da troca do código, o rollback é mantido para recuperação manual.

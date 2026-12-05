@@ -191,6 +191,16 @@ if [ "$http_ready" -ne 1 ]; then
     exit 1
 fi
 
+# Remove staging and rollback directories left by this and previous deployments.
+# Use the Docker daemon because older database files may be owned by container root.
+# Keep them on failure after the code swap so an operator can recover manually.
+docker run --rm --entrypoint sh \
+    -v "$HOME/Dev:/deployments" \
+    mysql:8.0 -c 'for path in /deployments/aloha-system.rollback-* /deployments/aloha-system.next-*; do
+        [ -e "$path" ] || continue
+        rm -rf -- "$path"
+    done'
+
 echo "Deployment succeeded: $DEPLOY_SHA"
 echo "Verified backup: $backup"
-echo "Previous code: $rollback"
+echo "Temporary deployment directories removed."
