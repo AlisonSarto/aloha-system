@@ -144,6 +144,19 @@
     $conn->rollback();
     send(['status' => 500, 'message' => 'O saldo foi enviado ao Gestão Click, mas não foi possível salvar o histórico local']);
   }
+  try {
+    if ($operacao === 'entrada_carrinho') {
+      estoqueCicloRegistrarPacotes($conn, $fabricaId, $marcaId, (string) $marca['nome'], $produtoId, $produtoNome, $quantidade);
+    } else {
+      $tipoMateriaPrima = estoqueCicloTipoMateriaPrima($operacao);
+      if ($tipoMateriaPrima !== null) {
+        estoqueCicloRegistrarSaida($conn, $fabricaId, $tipoMateriaPrima, $produtoId, $produtoNome, $marcaId, (string) $marca['nome'], (int) $stmt->insert_id, $quantidade);
+      }
+    }
+  } catch (Throwable $e) {
+    $conn->rollback();
+    send(['status' => 500, 'message' => 'O saldo foi enviado ao Gestão Click, mas não foi possível salvar o histórico do ciclo de consumo']);
+  }
   $conn->commit();
 
   producaoEvento($conn, $execucaoId, $operacao === 'entrada_carrinho' ? 'producao' : 'materia_prima', $operacao === 'entrada_carrinho' ? 'Carrinho produzido' : 'Saída de matéria-prima', $produtoNome . ' · ' . $quantidade, false, null, (int)$stmt->insert_id);

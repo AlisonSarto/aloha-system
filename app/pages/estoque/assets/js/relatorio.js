@@ -3,9 +3,11 @@ var fotosValidadeRelatorio = [];
 
 $(document).ready(function() {
   carregarRelatorioProducao();
+  carregarCiclosConsumo();
   $('#filtro-relatorio').on('submit', function(event) {
     event.preventDefault();
     carregarRelatorioProducao();
+    carregarCiclosConsumo();
   });
   $('#modal-foto-producao').on('hidden.bs.modal', function() {
     $('#imagem-modal-foto-producao').attr('src', '').addClass('d-none');
@@ -22,6 +24,64 @@ function numeroRelatorio(valor, casas) {
 
 function formatoKgRelatorio(gramas) {
   return `${numeroRelatorio(Number(gramas || 0) / 1000, 3)} kg`;
+}
+
+function dataHoraCiclo(valor) {
+  if (!valor) return '<span class="badge text-bg-secondary">Em andamento</span>';
+  var partes = String(valor).split(' ');
+  var data = (partes[0] || '').split('-');
+  return escaparRelatorio(`${data[2] || ''}/${data[1] || ''}/${data[0] || ''} ${partes[1] || ''}`);
+}
+
+function desenharCiclosConsumo(ciclos) {
+  if (!ciclos || !ciclos.length) {
+    $('#tabela-ciclos').html('<tr><td colspan="8" class="text-center text-body-secondary py-4">Nenhum ciclo de consumo registrado ainda.</td></tr>');
+    return;
+  }
+
+  var html = '';
+  $.each(ciclos, function(_, ciclo) {
+    var pacotes = ciclo.pacotes_associados || [];
+    var pacotesHtml = pacotes.length
+      ? pacotes.map(function(pacote) {
+          return `<div>${escaparRelatorio(pacote.produto_nome)} <span class="text-body-secondary">· ID ${escaparRelatorio(pacote.produto_id)} · ${escaparRelatorio(pacote.marca_nome)} · ${numeroRelatorio(pacote.quantidade)} un.</span></div>`;
+        }).join('')
+      : '<span class="text-body-secondary">Nenhum pacote registrado</span>';
+    var tipo = ciclo.materia_prima_tipo === 'bobina' ? 'Bobina' : 'Concentrado';
+    var fim = dataHoraCiclo(ciclo.fim_em);
+    var media = ciclo.media_g_por_pacote == null
+      ? '<span class="text-body-secondary">—</span>'
+      : `${numeroRelatorio(ciclo.media_g_por_pacote, 6)} g`;
+    html += `<tr>
+      <td class="text-nowrap">${dataHoraCiclo(ciclo.inicio_em)}<br><span class="small text-body-secondary">até ${fim}</span></td>
+      <td><span class="badge ${ciclo.materia_prima_tipo === 'bobina' ? 'text-bg-info' : 'text-bg-warning'}">${tipo}</span></td>
+      <td>${escaparRelatorio(ciclo.materia_prima_nome)}<div class="small text-body-secondary">ID ${escaparRelatorio(ciclo.materia_prima_id)}</div></td>
+      <td>${escaparRelatorio(ciclo.marca_nome)}<div class="small text-body-secondary">ID ${numeroRelatorio(ciclo.marca_id)}</div></td>
+      <td>${pacotesHtml}</td>
+      <td class="text-nowrap">${numeroRelatorio(ciclo.pacotes_produzidos, 3)}</td>
+      <td class="text-nowrap">${numeroRelatorio(ciclo.materia_prima_usada_g, 3)} g<div class="small text-body-secondary">${formatoKgRelatorio(ciclo.materia_prima_usada_g)}</div></td>
+      <td class="text-nowrap fw-semibold">${media}</td>
+    </tr>`;
+  });
+  $('#tabela-ciclos').html(html);
+}
+
+function carregarCiclosConsumo() {
+  $('#mensagem-ciclos').addClass('d-none').text('');
+  $.ajax({
+    url: '/api/estoque/ciclos',
+    type: 'GET',
+    dataType: 'json',
+    cache: false,
+    success: function(resposta) {
+      desenharCiclosConsumo(resposta.ciclos || []);
+    },
+    error: function(xhr) {
+      var mensagem = xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : 'Não foi possível carregar os ciclos de consumo.';
+      $('#mensagem-ciclos').removeClass('d-none alert-success alert-warning').addClass('alert-danger').text(mensagem);
+      $('#tabela-ciclos').html('<tr><td colspan="8" class="text-center text-body-secondary py-4">Erro ao carregar os ciclos.</td></tr>');
+    }
+  });
 }
 
 function desenharEixoTimeline() {

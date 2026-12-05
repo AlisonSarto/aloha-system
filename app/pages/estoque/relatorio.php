@@ -35,6 +35,21 @@
       <div class="col-12 col-md-4"><article class="card h-100 border-info"><div class="card-body"><div class="small text-body-secondary">Bobina usada</div><div class="display-6 fw-semibold" id="total-bobina">—</div></div></article></div>
     </div>
 
+    <section class="card mb-4" aria-labelledby="titulo-ciclos-consumo">
+      <div class="card-header"><h2 class="h5 mb-0" id="titulo-ciclos-consumo">Consumo por ciclo de matéria-prima</h2></div>
+      <div class="card-body">
+        <p class="small text-body-secondary">Cada ciclo começa em uma saída de concentrado ou bobina e termina na próxima saída do mesmo item. Os pacotes associados incluem toda a produção da fábrica no intervalo, mesmo entre marcas e sabores.</p>
+        <div id="mensagem-ciclos" class="alert d-none" role="status" aria-live="polite"></div>
+        <div class="table-responsive">
+          <table class="table table-sm table-striped table-hover align-middle mb-0">
+            <thead><tr><th>Início / fim</th><th>Tipo</th><th>Matéria-prima</th><th>Marca da saída</th><th>Pacotes associados</th><th>Pacotes</th><th>Matéria-prima usada</th><th>Média (g/pacote)</th></tr></thead>
+            <tbody id="tabela-ciclos"><tr><td colspan="8" class="text-center text-body-secondary py-4">Carregando ciclos...</td></tr></tbody>
+          </table>
+        </div>
+        <p class="small text-body-secondary mt-2 mb-0">Exibindo os 250 ciclos mais recentes. Ciclos sem pacotes não têm média calculada.</p>
+      </div>
+    </section>
+
     <section class="card" aria-labelledby="titulo-timeline-producao">
       <div class="card-header"><h2 class="h5 mb-0" id="titulo-timeline-producao">Linha do tempo por gerente</h2></div>
       <div class="card-body">
@@ -74,6 +89,6 @@
   <script src="/libs/bootstrap/bootstrap.js"></script>
   <script src="/libs/jquery/jquery.js"></script>
   <script src="/libs/font-aweresome/font-aweresome.js"></script>
-  <script src="./assets/js/relatorio.js?v=20261203-1"></script>
+  <script src="./assets/js/relatorio.js?v=20261205-2"></script>
 </body>
 </html>
