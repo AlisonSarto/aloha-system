@@ -5,7 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Aloha System</title>
   <link rel="stylesheet" href="/libs/bootstrap/bootstrap.css">
-  <style>.sb-topbar-only #layoutSidenav #layoutSidenav_content{margin-left:0;padding-left:0;width:100%}</style>
+  <style>
+    #layoutSidenav #layoutSidenav_content {
+      height: calc(100vh - 56px);
+      height: calc(100dvh - 56px);
+      min-height: 0;
+    }
+
+    .sb-topbar-only #layoutSidenav #layoutSidenav_content {
+      margin-left: 0;
+      padding-left: 0;
+      width: 100%;
+    }
+  </style>
 </head>
 <body>
 
