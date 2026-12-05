@@ -20,8 +20,10 @@ function loadEnv(string $file): void
     if ($value !== '' && (($value[0] ?? '') === '"' || ($value[0] ?? '') === "'")) {
       $value = trim($value, "\"'");
     }
-    putenv("{$key}={$value}");
-    $_ENV[$key] = $value;
+    if (getenv($key) === false) {
+      putenv("{$key}={$value}");
+      $_ENV[$key] = $value;
+    }
   }
 }
 

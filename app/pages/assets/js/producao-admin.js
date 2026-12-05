@@ -32,6 +32,13 @@ $(function() {
     event.preventDefault();
     salvarAdmin({ tipo: 'novo_alerta', titulo: $('#novo-alerta-titulo').val(), mensagem: $('#novo-alerta-msg').val(), horario: $('#novo-alerta-hora').val(), recorrencia: $('#novo-alerta-rec').val() });
   });
+  $('#form-meta').on('submit', function(event) {
+    event.preventDefault();
+    salvarAdmin({ tipo: 'meta', colaboradores: $('#meta-colaboradores').val(), pacotes_por_hora: $('#meta-pacotes').val() });
+  });
+  $('#lista-metas').on('click', '.excluir-meta', function() {
+    if (confirm('Remover esta meta?')) salvarAdmin({ tipo: 'excluir_meta', id: $(this).data('id') });
+  });
   $('#lista-alertas').on('submit', '.form-alerta', function(event) {
     event.preventDefault();
     var data = {};
@@ -56,12 +63,16 @@ function salvarAdmin(data) {
     if (data.tipo === 'pessoa') $('#form-pessoa')[0].reset();
     if (data.tipo === 'turno') $('#form-turno')[0].reset();
     if (data.tipo === 'novo_alerta') $('#form-alerta-novo')[0].reset();
+    if (data.tipo === 'meta') $('#form-meta')[0].reset();
     carregarAdmin();
   }).fail(function(xhr) {
     mensagemAdmin(xhr.responseJSON && xhr.responseJSON.message || 'Não foi possível salvar.', false);
   });
 }
 function desenharAdmin() {
+  $('#lista-metas').html((adminProducao.metas || []).map(function(meta) {
+    return `<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 border-bottom py-2"><span><strong>${escAdmin(meta.colaboradores)} colaboradores</strong> · ${Number(meta.pacotes_por_hora).toLocaleString('pt-BR')} pacotes/hora</span><button type="button" class="btn btn-sm btn-outline-danger excluir-meta" data-id="${meta.id}">Remover</button></div>`;
+  }).join('') || '<span class="text-secondary">Nenhuma meta cadastrada.</span>');
   var pessoas = adminProducao.pessoas || [];
   $('#lista-pessoas').html(pessoas.length ? pessoas.map(function(person) {
     return `<div class="d-flex align-items-center justify-content-between border-bottom py-2"><span>${escAdmin(person.nome)} ${Number(person.ativo) ? '' : '<span class="badge text-bg-secondary">inativa</span>'}</span><button class="btn btn-sm btn-outline-secondary toggle-pessoa" data-id="${person.id}" data-nome="${escAdmin(person.nome)}" data-ativo="${Number(person.ativo) ? 0 : 1}">${Number(person.ativo) ? 'Desativar' : 'Ativar'}</button></div>`;

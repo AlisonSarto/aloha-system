@@ -9,10 +9,17 @@ if($_SERVER['REQUEST_METHOD']==='GET'){
  $a=$conn->prepare("SELECT id,codigo,titulo,mensagem,tipo,habilitado,minuto_tolerancia,minutos_resposta,horario,recorrencia,chave_sistema FROM producao_alertas WHERE fabrica_id=? AND (chave_sistema=1 OR (tipo<>'imediato' AND horario IS NOT NULL)) ORDER BY chave_sistema DESC,titulo");$a->bind_param('i',$fid);$a->execute();$alerts=$a->get_result()->fetch_all(MYSQLI_ASSOC);
  $u=$conn->prepare('SELECT u.id,u.nome FROM usuarios u JOIN fabrica_usuarios fu ON fu.usuario_id=u.id WHERE fu.fabrica_id=? ORDER BY u.nome');$u->bind_param('i',$fid);$u->execute();$managers=$u->get_result()->fetch_all(MYSQLI_ASSOC);
  $r=$conn->prepare("SELECT e.id,e.status,e.inicio,t.nome turno_nome,COALESCE(u.nome,'Gerente removido') gerente_nome,(SELECT COUNT(*) FROM producao_execucao_pessoas ep WHERE ep.execucao_id=e.id AND ep.presente=1) presentes FROM producao_execucoes e JOIN producao_turnos t ON t.id=e.turno_id LEFT JOIN usuarios u ON u.id=e.gerente_id WHERE e.fabrica_id=? AND e.status IN ('ativa','pausa') ORDER BY e.inicio DESC,e.id DESC");$r->bind_param('i',$fid);$r->execute();$runs=$r->get_result()->fetch_all(MYSQLI_ASSOC);
- send(['status'=>200,'pessoas'=>$people,'turnos'=>$shifts,'alertas'=>$alerts,'gerentes'=>$managers,'execucoes_ativas'=>$runs]);
+ $g=$conn->prepare('SELECT id,colaboradores,pacotes_por_hora FROM producao_metas WHERE fabrica_id=? ORDER BY colaboradores');$g->bind_param('i',$fid);$g->execute();$goals=$g->get_result()->fetch_all(MYSQLI_ASSOC);
+ send(['status'=>200,'pessoas'=>$people,'turnos'=>$shifts,'alertas'=>$alerts,'gerentes'=>$managers,'execucoes_ativas'=>$runs,'metas'=>$goals]);
 }
 if($_SERVER['REQUEST_METHOD']!=='POST')send(['status'=>405,'message'=>'Método não aceitado']);
 $type=$_POST['tipo']??'';
+if($type==='meta'){
+ $colaboradores=filter_var($_POST['colaboradores']??null,FILTER_VALIDATE_INT);$pacotes=str_replace(',','.',trim((string)($_POST['pacotes_por_hora']??'')));
+ if($colaboradores===false||$colaboradores<1||$colaboradores>500||!is_numeric($pacotes)||(float)$pacotes<=0||(float)$pacotes>1000000)send(['status'=>400,'message'=>'Informe uma quantidade de colaboradores entre 1 e 500 e uma meta maior que zero.']);
+ $valor=(float)$pacotes;$s=$conn->prepare('INSERT INTO producao_metas (fabrica_id,colaboradores,pacotes_por_hora) VALUES (?,?,?) ON DUPLICATE KEY UPDATE pacotes_por_hora=VALUES(pacotes_por_hora)');$s->bind_param('iid',$fid,$colaboradores,$valor);if(!$s->execute())send(['status'=>500,'message'=>'Não foi possível salvar a meta.']);send(['status'=>200,'message'=>'Meta salva.']);
+}
+if($type==='excluir_meta'){$id=(int)($_POST['id']??0);$s=$conn->prepare('DELETE FROM producao_metas WHERE id=? AND fabrica_id=?');$s->bind_param('ii',$id,$fid);$s->execute();if(!$s->affected_rows)send(['status'=>404,'message'=>'Meta não encontrada.']);send(['status'=>200,'message'=>'Meta removida.']);}
 if($type==='alerta_imediato'){
  $titulo=trim($_POST['titulo']??'');$mensagem=trim($_POST['mensagem']??'');$execucao=$_POST['execucao_id']??'todos';$minutos=(int)($_POST['minutos_resposta']??10);
  if($titulo===''||$mensagem===''||strlen($titulo)>480||strlen($mensagem)>2000)send(['status'=>400,'message'=>'Informe um título (até 120 caracteres) e uma mensagem (até 500 caracteres).']);

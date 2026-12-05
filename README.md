@@ -25,6 +25,20 @@ ou mais simples:
 
 `make migrate`
 
+### Ambiente local de teste
+
+O ambiente de teste usa um banco e volumes Docker separados do ambiente padrão e fica disponível em `http://localhost:8001`. A integração da Gestão Click é substituída localmente por lojas, grupos, produtos, estoque e tokens fictícios; a aplicação não faz chamadas à API real.
+
+```sh
+docker compose -f docker-compose.test.yml up --build -d
+docker compose -f docker-compose.test.yml exec app php server/db/migrate.php up
+docker compose -f docker-compose.test.yml exec app php server/db/seed-test.php
+```
+
+Entre com `admin@aloha.com` / `123` para configurar, ou com `gerente.teste@aloha.com` / `teste123` para testar a produção. A carga fictícia inclui três fábricas, sete marcas com grupos de produtos simulados e equipes de quatro colaboradores com turnos e meta de 30 pacotes por hora. Para recomeçar do zero, rode `docker compose -f docker-compose.test.yml down -v` e repita os comandos acima.
+
+Esse compose não lê `.env` nem monta os volumes usados pelo ambiente padrão. Seus containers e volumes têm nomes próprios de teste.
+
 ## Deploy no servidor
 
 O workflow `.github/workflows/deploy.yml` publica a branch `main` no servidor por SSH e também pode ser iniciado manualmente pelo GitHub Actions. Ele prepara e compila o commit antes da troca, cria um dump do banco, testa a restauração em um MySQL temporário e guarda uma cópia dos dados locais e fotos antes de atualizar o serviço. As migrations pendentes são executadas durante o deploy.

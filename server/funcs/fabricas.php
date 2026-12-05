@@ -32,6 +32,9 @@
   }
 
   function fabricaChamarGestaoClick($accessToken, $secretAccessToken, $rota, $dados = []) {
+    if (getenv('GESTAO_CLICK_MOCK') === '1') {
+      return fabricaRespostaMockGestaoClick($rota, $dados);
+    }
     $url = 'https://api.gestaoclick.com/api/' . ltrim($rota, '/');
     $headers = [
       'access-token: ' . $accessToken,
@@ -56,6 +59,9 @@
   }
 
   function fabricaEnviarGestaoClick($fabrica, $rota, $metodo, $consulta, $dados) {
+    if (getenv('GESTAO_CLICK_MOCK') === '1') {
+      return ['ok' => true, 'data' => ['modo_teste' => true]];
+    }
     $url = 'https://api.gestaoclick.com/api/' . ltrim($rota, '/');
     if (!empty($consulta)) $url .= '?' . http_build_query($consulta);
     $headers = [
@@ -72,6 +78,56 @@
       return ['ok' => false, 'message' => $message, 'code' => $code >= 400 ? $code : 502];
     }
     return ['ok' => true, 'data' => $json['data'] ?? []];
+  }
+
+  function fabricaRespostaMockGestaoClick($rota, $dados = []) {
+    $grupos = [
+      ['id' => 'teste-pacotes', 'nome' => 'Produtos finais (teste)'],
+      ['id' => 'teste-bobinas', 'nome' => 'Bobinas (teste)'],
+      ['id' => 'teste-concentrados', 'nome' => 'Concentrados (teste)'],
+    ];
+    $produtos = [
+      'teste-pacotes' => [
+        ['id' => '900001', 'nome' => 'Pacote fictício · Morango', 'estoque' => 1000],
+        ['id' => '900002', 'nome' => 'Pacote fictício · Chocolate', 'estoque' => 800],
+        ['id' => '900003', 'nome' => 'Pacote fictício · Baunilha', 'estoque' => 600],
+      ],
+      'teste-bobinas' => [
+        ['id' => '910001', 'nome' => 'Bobina fictícia · Transparente', 'estoque' => 50000],
+      ],
+      'teste-concentrados' => [
+        ['id' => '920001', 'nome' => 'Concentrado fictício · Base', 'estoque' => 25000],
+      ],
+    ];
+    if ($rota === 'lojas') return ['ok' => true, 'data' => [
+      ['id' => 'TEST-LOJA', 'nome' => 'Loja fictícia Central'],
+      ['id' => 'TEST-LOJA-NORTE', 'nome' => 'Loja fictícia Norte'],
+      ['id' => 'TEST-LOJA-SUL', 'nome' => 'Loja fictícia Sul'],
+    ], 'meta' => []];
+    if ($rota === 'grupos_produtos') return ['ok' => true, 'data' => $grupos, 'meta' => ['total_registros' => count($grupos)]];
+    if ($rota === 'produtos') {
+      $items = $produtos[(string) ($dados['grupo_id'] ?? '')] ?? [];
+      return ['ok' => true, 'data' => $items, 'meta' => ['total_paginas' => 1, 'total_registros' => count($items)]];
+    }
+    if (preg_match('#^produtos/([^/]+)$#', $rota, $match)) {
+      $id = rawurldecode($match[1]);
+      foreach ($produtos as $items) foreach ($items as $item) if ((string) $item['id'] === $id) {
+        global $conn;
+        $fabricaId = (int) ($_SESSION['fabrica_id'] ?? 0);
+        if (isset($conn) && $fabricaId > 0) {
+          $stock = $conn->prepare('SELECT estoque_atual FROM estoque_movimentos WHERE fabrica_id=? AND produto_id=? ORDER BY id DESC LIMIT 1');
+          if ($stock) {
+            $stock->bind_param('is', $fabricaId, $id);
+            $stock->execute();
+            $latest = $stock->get_result()->fetch_assoc();
+            if ($latest) $item['estoque'] = (float) $latest['estoque_atual'];
+          }
+        }
+        return ['ok' => true, 'data' => $item, 'meta' => []];
+      }
+      return ['ok' => false, 'message' => 'Produto fictício não encontrado', 'code' => 404];
+    }
+    return ['ok' => false, 'message' => 'Rota não disponível no Gestão Click fictício', 'code' => 404];
   }
 
   function fabricaLojasGestaoClick($accessToken, $secretAccessToken) {
