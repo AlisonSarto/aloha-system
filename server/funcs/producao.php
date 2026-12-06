@@ -5,9 +5,51 @@ function producaoExecucaoAtiva($conn, int $usuarioId, int $fabricaId): ?array {
   $stmt->bind_param('ii', $fabricaId, $usuarioId); $stmt->execute();
   return $stmt->get_result()->fetch_assoc() ?: null;
 }
-function producaoEvento($conn, int $execucaoId, string $tipo, string $titulo, string $detalhes = '', bool $automatico = false, ?string $chave = null, ?int $movimentoId = null): void {
-  $stmt=$conn->prepare('INSERT IGNORE INTO producao_eventos (execucao_id,movimento_id,tipo,titulo,detalhes,ocorrido_em,automatico,chave_idempotencia) VALUES (?,?,?,?,?,NOW(),?,?)');
-  $auto=$automatico?1:0; $stmt->bind_param('iisssis',$execucaoId,$movimentoId,$tipo,$titulo,$detalhes,$auto,$chave); $stmt->execute();
+function producaoAgora($conn): string {
+  return (string) ($conn->query('SELECT NOW() AS momento')->fetch_assoc()['momento'] ?? date('Y-m-d H:i:s'));
+}
+function producaoAbrirPresencasAtivas($conn, int $execucaoId, string $inicio): void {
+  $open=$conn->prepare('SELECT pessoa_id FROM producao_execucao_presencas WHERE execucao_id=? AND fim IS NULL');
+  $open->bind_param('i',$execucaoId); $open->execute();
+  $alreadyOpen=array_fill_keys(array_map('intval',array_column($open->get_result()->fetch_all(MYSQLI_ASSOC),'pessoa_id')),true);
+  $people=$conn->prepare('SELECT pessoa_id FROM producao_execucao_pessoas WHERE execucao_id=? AND presente=1');
+  $people->bind_param('i',$execucaoId); $people->execute();
+  $insert=$conn->prepare('INSERT INTO producao_execucao_presencas (execucao_id,pessoa_id,inicio,fim) VALUES (?,?,?,NULL)');
+  foreach ($people->get_result()->fetch_all(MYSQLI_ASSOC) as $person) {
+    $pessoaId=(int)$person['pessoa_id'];
+    if (isset($alreadyOpen[$pessoaId])) continue;
+    $insert->bind_param('iis',$execucaoId,$pessoaId,$inicio); $insert->execute();
+  }
+}
+function producaoFecharPresencas($conn, int $execucaoId, string $fim, ?int $pessoaId = null): void {
+  if ($pessoaId === null) {
+    $stmt=$conn->prepare('UPDATE producao_execucao_presencas SET fim=? WHERE execucao_id=? AND fim IS NULL');
+    $stmt->bind_param('si',$fim,$execucaoId);
+  } else {
+    $stmt=$conn->prepare('UPDATE producao_execucao_presencas SET fim=? WHERE execucao_id=? AND pessoa_id=? AND fim IS NULL');
+    $stmt->bind_param('sii',$fim,$execucaoId,$pessoaId);
+  }
+  $stmt->execute();
+}
+function producaoTransicionarExecucao($conn, int $execucaoId, string $de, string $para, string $tipo, string $titulo, string $detalhes = '', bool $automatico = false, ?string $chave = null): bool {
+  $momento=producaoAgora($conn);
+  if ($para === 'encerrada') {
+    $stmt=$conn->prepare("UPDATE producao_execucoes SET status='encerrada',fim=? WHERE id=? AND status=?");
+    $stmt->bind_param('sis',$momento,$execucaoId,$de);
+  } else {
+    $stmt=$conn->prepare('UPDATE producao_execucoes SET status=? WHERE id=? AND status=?');
+    $stmt->bind_param('sis',$para,$execucaoId,$de);
+  }
+  $stmt->execute();
+  if (!$stmt->affected_rows) return false;
+  if ($para === 'ativa') producaoAbrirPresencasAtivas($conn,$execucaoId,$momento);
+  else producaoFecharPresencas($conn,$execucaoId,$momento);
+  producaoEvento($conn,$execucaoId,$tipo,$titulo,$detalhes,$automatico,$chave,null,$momento);
+  return true;
+}
+function producaoEvento($conn, int $execucaoId, string $tipo, string $titulo, string $detalhes = '', bool $automatico = false, ?string $chave = null, ?int $movimentoId = null, ?string $ocorridoEm = null): void {
+  $stmt=$conn->prepare('INSERT IGNORE INTO producao_eventos (execucao_id,movimento_id,tipo,titulo,detalhes,ocorrido_em,automatico,chave_idempotencia) VALUES (?,?,?,?,?,COALESCE(?,NOW()),?,?)');
+  $auto=$automatico?1:0; $stmt->bind_param('iissssis',$execucaoId,$movimentoId,$tipo,$titulo,$detalhes,$ocorridoEm,$auto,$chave); $stmt->execute();
 }
 function producaoJson($data, int $status = 200): never { $data['status']=$status; send($data); }
 function producaoAdmin(): void { fabricaExigirAdmin(); }

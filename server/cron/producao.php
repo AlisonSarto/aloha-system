@@ -26,9 +26,12 @@ while($occ=$alerts->fetch_assoc()){
  $conn->begin_transaction();
  $lock=$conn->prepare("SELECT estado FROM producao_alerta_ocorrencias WHERE id=? FOR UPDATE");$lock->bind_param('i',$occ['id']);$lock->execute();if(($lock->get_result()->fetch_assoc()['estado']??'')!=='pendente'){$conn->commit();continue;}
  $exec=(int)($occ['execucao_id']??0);$code=$occ['codigo'];$title=$occ['titulo'];
- if($exec>0&&$code==='almoco'){$conn->query("UPDATE producao_execucoes SET status='pausa' WHERE id=$exec AND status='ativa'");if($conn->affected_rows)producaoEvento($conn,$exec,'pausa','Início do almoço automático','Aviso sem resposta',true,'auto-almoco:'.$occ['id']);}
- if($exec>0&&$code==='fim_almoco'){$conn->query("UPDATE producao_execucoes SET status='ativa' WHERE id=$exec AND status='pausa'");if($conn->affected_rows)producaoEvento($conn,$exec,'retorno','Fim do almoço automático','Aviso sem resposta',true,'auto-retorno:'.$occ['id']);}
- if($exec>0&&$code==='fim_turno'){$conn->query("UPDATE producao_execucoes SET status='encerrada',fim=NOW() WHERE id=$exec AND status IN ('ativa','pausa')");if($conn->affected_rows)producaoEvento($conn,$exec,'fim','Fim automático do turno','Aviso sem resposta',true,'auto-fim:'.$occ['id']);}
+ if($exec>0&&$code==='almoco')producaoTransicionarExecucao($conn,$exec,'ativa','pausa','pausa','Início do almoço automático','Aviso sem resposta',true,'auto-almoco:'.$occ['id']);
+ if($exec>0&&$code==='fim_almoco')producaoTransicionarExecucao($conn,$exec,'pausa','ativa','retorno','Fim do almoço automático','Aviso sem resposta',true,'auto-retorno:'.$occ['id']);
+ if($exec>0&&$code==='fim_turno'){
+   $status=$conn->prepare("SELECT status FROM producao_execucoes WHERE id=?");$status->bind_param('i',$exec);$status->execute();$currentStatus=$status->get_result()->fetch_assoc()['status']??null;
+   if(in_array($currentStatus,['ativa','pausa'],true))producaoTransicionarExecucao($conn,$exec,$currentStatus,'encerrada','fim','Fim automático do turno','Aviso sem resposta',true,'auto-fim:'.$occ['id']);
+ }
  if($exec>0&&$code===null)producaoEvento($conn,$exec,'aviso',$title,'Alerta sem resposta',true,'auto-alerta:'.$occ['id']);
  $s=$conn->prepare("UPDATE producao_alerta_ocorrencias SET estado='automatico',respondido_em=NOW(),resposta='automatico' WHERE id=? AND estado='pendente'");$s->bind_param('i',$occ['id']);$s->execute();$conn->commit();
 }
