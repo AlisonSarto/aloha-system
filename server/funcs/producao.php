@@ -1,25 +1,53 @@
 <?php
 function producaoFabricaId(): int { return (int) ($_SESSION['fabrica_id'] ?? 0); }
+function producaoStmtFetchAssoc(mysqli_stmt $stmt): ?array {
+  $result = null;
+  try {
+    $result = $stmt->get_result();
+    return $result->fetch_assoc() ?: null;
+  } finally {
+    if ($result instanceof mysqli_result) $result->free();
+    $stmt->close();
+  }
+}
+function producaoStmtFetchAll(mysqli_stmt $stmt): array {
+  $result = null;
+  try {
+    $result = $stmt->get_result();
+    return $result->fetch_all(MYSQLI_ASSOC);
+  } finally {
+    if ($result instanceof mysqli_result) $result->free();
+    $stmt->close();
+  }
+}
 function producaoExecucaoAtiva($conn, int $usuarioId, int $fabricaId): ?array {
   $stmt = $conn->prepare("SELECT e.*, t.nome AS turno_nome, t.almoco_inicio, t.almoco_fim FROM producao_execucoes e JOIN producao_turnos t ON t.id=e.turno_id WHERE e.fabrica_id=? AND e.gerente_id=? AND e.status IN ('ativa','pausa') ORDER BY e.inicio DESC LIMIT 1");
   $stmt->bind_param('ii', $fabricaId, $usuarioId); $stmt->execute();
-  return $stmt->get_result()->fetch_assoc() ?: null;
+  return producaoStmtFetchAssoc($stmt);
 }
 function producaoAgora($conn): string {
-  return (string) ($conn->query('SELECT NOW() AS momento')->fetch_assoc()['momento'] ?? date('Y-m-d H:i:s'));
+  $result = $conn->query('SELECT NOW() AS momento');
+  try {
+    $row = $result->fetch_assoc();
+    return (string) ($row['momento'] ?? date('Y-m-d H:i:s'));
+  } finally {
+    $result->free();
+  }
 }
 function producaoAbrirPresencasAtivas($conn, int $execucaoId, string $inicio): void {
   $open=$conn->prepare('SELECT pessoa_id FROM producao_execucao_presencas WHERE execucao_id=? AND fim IS NULL');
   $open->bind_param('i',$execucaoId); $open->execute();
-  $alreadyOpen=array_fill_keys(array_map('intval',array_column($open->get_result()->fetch_all(MYSQLI_ASSOC),'pessoa_id')),true);
+  $alreadyOpen=array_fill_keys(array_map('intval',array_column(producaoStmtFetchAll($open),'pessoa_id')),true);
   $people=$conn->prepare('SELECT pessoa_id FROM producao_execucao_pessoas WHERE execucao_id=? AND presente=1');
   $people->bind_param('i',$execucaoId); $people->execute();
+  $peopleRows=producaoStmtFetchAll($people);
   $insert=$conn->prepare('INSERT INTO producao_execucao_presencas (execucao_id,pessoa_id,inicio,fim) VALUES (?,?,?,NULL)');
-  foreach ($people->get_result()->fetch_all(MYSQLI_ASSOC) as $person) {
+  foreach ($peopleRows as $person) {
     $pessoaId=(int)$person['pessoa_id'];
     if (isset($alreadyOpen[$pessoaId])) continue;
     $insert->bind_param('iis',$execucaoId,$pessoaId,$inicio); $insert->execute();
   }
+  $insert->close();
 }
 function producaoFecharPresencas($conn, int $execucaoId, string $fim, ?int $pessoaId = null): void {
   if ($pessoaId === null) {
@@ -50,6 +78,7 @@ function producaoTransicionarExecucao($conn, int $execucaoId, string $de, string
 function producaoEvento($conn, int $execucaoId, string $tipo, string $titulo, string $detalhes = '', bool $automatico = false, ?string $chave = null, ?int $movimentoId = null, ?string $ocorridoEm = null): void {
   $stmt=$conn->prepare('INSERT IGNORE INTO producao_eventos (execucao_id,movimento_id,tipo,titulo,detalhes,ocorrido_em,automatico,chave_idempotencia) VALUES (?,?,?,?,?,COALESCE(?,NOW()),?,?)');
   $auto=$automatico?1:0; $stmt->bind_param('iissssis',$execucaoId,$movimentoId,$tipo,$titulo,$detalhes,$ocorridoEm,$auto,$chave); $stmt->execute();
+  $stmt->close();
 }
 function producaoJson($data, int $status = 200): never { $data['status']=$status; send($data); }
 function producaoAdmin(): void { fabricaExigirAdmin(); }
