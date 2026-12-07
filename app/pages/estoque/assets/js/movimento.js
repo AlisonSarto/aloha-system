@@ -137,7 +137,15 @@ function formatarQuantidadeEstoque(quantidade) {
 
 function atualizarConversaoQuantidadeEstoque() {
   if (operacaoEstoque === 'entrada_carrinho') return;
-  var quantidade = Number($('#quantidade-estoque').val());
+  var campoQuantidade = $('#quantidade-estoque');
+  var quantidade = Number(campoQuantidade.val());
+  var erroLimite = 'O máximo por saída é 20.000 g (20 kg). Confira a unidade informada.';
+  if (quantidade > 20000) {
+    campoQuantidade.get(0).setCustomValidity(erroLimite);
+    $('#conversao-quantidade-estoque').text(erroLimite);
+  } else {
+    campoQuantidade.get(0).setCustomValidity('');
+  }
   $('.opcao-quantidade-estoque').each(function() {
     var selecionado = Number($(this).data('gramas')) === quantidade;
     $(this)
@@ -148,7 +156,7 @@ function atualizarConversaoQuantidadeEstoque() {
   var conversao = Number.isFinite(quantidade) && quantidade > 0
     ? `${quantidade.toLocaleString('pt-BR')} g = ${(quantidade / 1000).toLocaleString('pt-BR')} kg`
     : 'Informe a quantidade em gramas; o equivalente em quilogramas será calculado.';
-  $('#conversao-quantidade-estoque').text(conversao);
+  if (quantidade <= 20000) $('#conversao-quantidade-estoque').text(conversao);
 }
 
 function mostrarResultadoMovimentoEstoque(sucesso, mensagem) {

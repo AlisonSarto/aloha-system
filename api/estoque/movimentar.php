@@ -46,6 +46,9 @@
 
   $quantidade = (float) $quantidadeTexto;
   if (round($quantidade, 3) !== $quantidade) send(['status' => 400, 'message' => 'Informe até três casas decimais']);
+  if (in_array($operacao, ['saida_concentrado', 'saida_bobina'], true) && $quantidade > 20000) {
+    send(['status' => 400, 'message' => 'O máximo por saída é 20.000 g (20 kg). Confira a unidade informada.']);
+  }
   if ($operacao === 'entrada_carrinho' && floor($quantidade) !== $quantidade) {
     send(['status' => 400, 'message' => 'A quantidade de pacotes por carrinho deve ser um número inteiro']);
   }
