@@ -12,6 +12,9 @@ $(document).ready(function() {
   carregarContextoEstoque();
   carregarHistoricoEstoque();
   $('#quantidade-estoque').on('input', atualizarConversaoQuantidadeEstoque);
+  $(document).on('click', '.opcao-quantidade-estoque', function() {
+    $('#quantidade-estoque').val($(this).data('gramas')).trigger('input').trigger('focus');
+  });
   $('#abrir-camera-carrinho').on('click', iniciarCameraCarrinho);
   $('#capturar-foto-carrinho').on('click', capturarFotoCarrinho);
   $('#refazer-foto-carrinho').on('click', function() {
@@ -135,6 +138,13 @@ function formatarQuantidadeEstoque(quantidade) {
 function atualizarConversaoQuantidadeEstoque() {
   if (operacaoEstoque === 'entrada_carrinho') return;
   var quantidade = Number($('#quantidade-estoque').val());
+  $('.opcao-quantidade-estoque').each(function() {
+    var selecionado = Number($(this).data('gramas')) === quantidade;
+    $(this)
+      .toggleClass('btn-primary', selecionado)
+      .toggleClass('btn-outline-primary', !selecionado)
+      .attr('aria-pressed', selecionado ? 'true' : 'false');
+  });
   var conversao = Number.isFinite(quantidade) && quantidade > 0
     ? `${quantidade.toLocaleString('pt-BR')} g = ${(quantidade / 1000).toLocaleString('pt-BR')} kg`
     : 'Informe a quantidade em gramas; o equivalente em quilogramas será calculado.';
