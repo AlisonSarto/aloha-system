@@ -140,9 +140,10 @@
   $stmtCor = $conn->prepare('SELECT cor FROM producao_produto_cores WHERE marca_id=? AND produto_id=?');
   $stmtCor->bind_param('is', $marcaId, $produtoId); $stmtCor->execute();
   $corProduto = $stmtCor->get_result()->fetch_assoc()['cor'] ?? null;
-  $stmt = $conn->prepare('INSERT INTO estoque_movimentos (fabrica_id, marca_id, operacao, produto_id, produto_nome, quantidade, foto_carrinho, estoque_anterior, estoque_atual, usuario_id, registrado_em, execucao_id, cor_produto) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), ?, ?)');
   $produtoNome = $produto['nome'] ?? '';
-  $stmt->bind_param('iisssdsddiis', $fabricaId, $marcaId, $operacao, $produtoId, $produtoNome, $quantidade, $fotoCaminho, $estoqueAnterior, $estoqueAtual, $usuarioId, $execucaoId, $corProduto);
+  $registradoEm = producaoAlinharRegistroEtapa($execucao, producaoAgora($conn));
+  $stmt = $conn->prepare('INSERT INTO estoque_movimentos (fabrica_id, marca_id, operacao, produto_id, produto_nome, quantidade, foto_carrinho, estoque_anterior, estoque_atual, usuario_id, registrado_em, execucao_id, cor_produto) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+  $stmt->bind_param('iisssdsddisis', $fabricaId, $marcaId, $operacao, $produtoId, $produtoNome, $quantidade, $fotoCaminho, $estoqueAnterior, $estoqueAtual, $usuarioId, $registradoEm, $execucaoId, $corProduto);
   if (!$stmt->execute()) {
     $conn->rollback();
     send(['status' => 500, 'message' => 'O saldo foi enviado ao Gestão Click, mas não foi possível salvar o histórico local']);
@@ -162,7 +163,7 @@
   }
   $conn->commit();
 
-  producaoEvento($conn, $execucaoId, $operacao === 'entrada_carrinho' ? 'producao' : 'materia_prima', $operacao === 'entrada_carrinho' ? 'Carrinho produzido' : 'Saída de matéria-prima', $produtoNome . ' · ' . $quantidade, false, null, (int)$stmt->insert_id);
+  producaoEvento($conn, $execucaoId, $operacao === 'entrada_carrinho' ? 'producao' : 'materia_prima', $operacao === 'entrada_carrinho' ? 'Carrinho produzido' : 'Saída de matéria-prima', $produtoNome . ' · ' . $quantidade, false, null, (int)$stmt->insert_id, $registradoEm);
   if ($operacao === 'entrada_carrinho' && $corProduto) {
     $updateCor = $conn->prepare('UPDATE producao_execucoes SET ultima_cor=? WHERE id=?');
     $updateCor->bind_param('si', $corProduto, $execucaoId); $updateCor->execute();
