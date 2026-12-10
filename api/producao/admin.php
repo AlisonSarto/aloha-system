@@ -26,8 +26,8 @@ if($type==='excluir_pessoa'){
  try{
   $person=$conn->prepare('SELECT id FROM producao_pessoas WHERE id=? AND fabrica_id=? FOR UPDATE');$person->bind_param('ii',$id,$fid);$person->execute();
   if(!$person->get_result()->fetch_assoc()){$conn->rollback();send(['status'=>404,'message'=>'Pessoa não encontrada.']);}
-  $history=$conn->prepare('SELECT 1 FROM producao_execucao_pessoas WHERE pessoa_id=? LIMIT 1');$history->bind_param('i',$id);$history->execute();
-  if($history->get_result()->fetch_assoc()){$conn->rollback();send(['status'=>409,'message'=>'Esta pessoa já tem registros de produção e não pode ser excluída. Desative-a para mantê-los.']);}
+  $presences=$conn->prepare('DELETE FROM producao_execucao_presencas WHERE pessoa_id=?');$presences->bind_param('i',$id);$presences->execute();
+  $attendance=$conn->prepare('DELETE FROM producao_execucao_pessoas WHERE pessoa_id=?');$attendance->bind_param('i',$id);$attendance->execute();
   $delete=$conn->prepare('DELETE FROM producao_pessoas WHERE id=? AND fabrica_id=?');$delete->bind_param('ii',$id,$fid);$delete->execute();
   $conn->commit();send(['status'=>200,'message'=>'Pessoa excluída.']);
  }catch(Throwable $e){$conn->rollback();error_log('[producao-pessoa-excluir] fabrica='.$fid.' pessoa='.$id.' erro='.$e->getMessage());send(['status'=>500,'message'=>'Não foi possível excluir a pessoa.']);}
