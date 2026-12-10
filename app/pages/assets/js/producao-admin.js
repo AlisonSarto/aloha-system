@@ -47,8 +47,13 @@ $(function() {
       almoco_fim: $('#almoco-fim').val(), pessoas: $('.turno-person:checked').map(function() { return this.value; }).get()
     });
   });
+  $('#form-equipe-gerente').on('submit', function(event) {
+    event.preventDefault();
+    salvarAdmin({ tipo: 'equipe_turno', turno_id: $('#equipe-gerente-turno-id').val(), pessoas: $('#equipe-gerente-pessoas .turno-person:checked').map(function() { return this.value; }).get() });
+  });
   $('#turno-limpar').on('click', function() { $('#turno-id').val(''); });
   $('#lista-turnos').on('click', '.editar-turno', function() { editarTurno(Number($(this).data('id'))); });
+  $('#lista-turnos').on('click', '.editar-equipe-gerente', function() { editarEquipeGerente(Number($(this).data('id'))); });
   $('#form-alerta-novo').on('submit', function(event) {
     event.preventDefault();
     salvarAdmin({ tipo: 'novo_alerta', titulo: $('#novo-alerta-titulo').val(), mensagem: $('#novo-alerta-msg').val(), horario: $('#novo-alerta-hora').val(), recorrencia: $('#novo-alerta-rec').val() });
@@ -92,12 +97,24 @@ function salvarAdmin(data) {
   });
 }
 function desenharAdmin() {
+  var gerente = !!adminProducao.perfil_gerente;
+  $('[data-admin-only]').hide();
+  $('#form-meta,#form-alerta-novo').closest('.card').hide();
+  if (gerente) {
+    $('#form-turno').hide();
+    $('#form-equipe-gerente').addClass('d-none');
+  } else {
+    $('[data-admin-only]').show();
+    $('#form-meta,#form-alerta-novo').closest('.card').show();
+    $('#form-turno').show();
+    $('#form-equipe-gerente').addClass('d-none');
+  }
   $('#lista-metas').html((adminProducao.metas || []).map(function(meta) {
     return `<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 border-bottom py-2"><span><strong>${escAdmin(meta.colaboradores)} colaboradores</strong> · ${Number(meta.pacotes_por_hora).toLocaleString('pt-BR')} pacotes/hora</span><button type="button" class="btn btn-sm btn-outline-danger excluir-meta" data-id="${meta.id}">Remover</button></div>`;
   }).join('') || '<span class="text-secondary">Nenhuma meta cadastrada.</span>');
   var pessoas = adminProducao.pessoas || [];
   $('#lista-pessoas').html(pessoas.length ? pessoas.map(function(person) {
-    return `<div class="d-flex align-items-center justify-content-between gap-2 border-bottom py-2" data-pessoa-row="${person.id}"><span class="d-flex align-items-center gap-2 flex-grow-1"><span class="pessoa-nome">${escAdmin(person.nome)}</span>${Number(person.ativo) ? '' : '<span class="badge text-bg-secondary">inativa</span>'}</span><div class="d-flex gap-1 flex-shrink-0"><button type="button" class="btn btn-sm btn-outline-primary editar-pessoa" data-id="${person.id}">Editar</button><button type="button" class="btn btn-sm btn-primary salvar-pessoa d-none">Salvar</button><button type="button" class="btn btn-sm btn-outline-secondary cancelar-pessoa d-none">Cancelar</button><button type="button" class="btn btn-sm btn-outline-secondary toggle-pessoa" data-id="${person.id}" data-nome="${escAdmin(person.nome)}" data-ativo="${Number(person.ativo) ? 0 : 1}">${Number(person.ativo) ? 'Desativar' : 'Ativar'}</button><button type="button" class="btn btn-sm btn-outline-danger excluir-pessoa" data-id="${person.id}">Excluir</button></div></div>`;
+    return `<div class="d-flex align-items-center justify-content-between gap-2 border-bottom py-2" data-pessoa-row="${person.id}"><span class="d-flex align-items-center gap-2 flex-grow-1"><span class="pessoa-nome">${escAdmin(person.nome)}</span>${Number(person.ativo) ? '' : '<span class="badge text-bg-secondary">inativa</span>'}</span><div class="d-flex gap-1 flex-shrink-0"><button type="button" class="btn btn-sm btn-outline-primary editar-pessoa" data-id="${person.id}">Editar</button><button type="button" class="btn btn-sm btn-primary salvar-pessoa d-none">Salvar</button><button type="button" class="btn btn-sm btn-outline-secondary cancelar-pessoa d-none">Cancelar</button><button type="button" class="btn btn-sm btn-outline-secondary toggle-pessoa" data-id="${person.id}" data-nome="${escAdmin(person.nome)}" data-ativo="${Number(person.ativo) ? 0 : 1}">${Number(person.ativo) ? 'Desativar' : 'Ativar'}</button>${gerente ? '' : `<button type="button" class="btn btn-sm btn-outline-danger excluir-pessoa" data-id="${person.id}">Excluir</button>`}</div></div>`;
   }).join('') : '<span class="text-secondary">Nenhuma pessoa cadastrada.</span>');
   $('#turno-gerente').html((adminProducao.gerentes || []).map(function(manager) {
     return `<option value="${manager.id}">${escAdmin(manager.nome)}</option>`;
@@ -106,12 +123,24 @@ function desenharAdmin() {
     return `<label class="form-check form-check-inline"><input class="form-check-input turno-person" type="checkbox" value="${person.id}"><span class="form-check-label">${escAdmin(person.nome)}</span></label>`;
   }).join('') || '<span class="text-secondary">Cadastre pessoas primeiro.</span>');
   $('#lista-turnos').html((adminProducao.turnos || []).map(function(shift) {
-    return `<article class="border rounded p-3 mt-2"><div class="d-flex justify-content-between"><div><strong>${escAdmin(shift.nome)}</strong> · ${escAdmin(shift.gerente_nome)}<div class="small text-secondary">${shift.inicio.slice(0,5)}–${shift.fim.slice(0,5)}${shift.almoco_inicio ? ' · almoço '+shift.almoco_inicio.slice(0,5)+'–'+shift.almoco_fim.slice(0,5) : ''}${Number(shift.ativo) ? '' : ' · inativo'}</div><div class="small">${(shift.pessoas || []).map(function(p) { return escAdmin(p.nome); }).join(', ')}</div></div><button class="btn btn-sm btn-outline-primary editar-turno" data-id="${shift.id}">Editar</button></div></article>`;
+    return `<article class="border rounded p-3 mt-2"><div class="d-flex justify-content-between"><div><strong>${escAdmin(shift.nome)}</strong>${gerente ? '' : ' · '+escAdmin(shift.gerente_nome)}<div class="small text-secondary">${shift.inicio.slice(0,5)}–${shift.fim.slice(0,5)}${shift.almoco_inicio ? ' · almoço '+shift.almoco_inicio.slice(0,5)+'–'+shift.almoco_fim.slice(0,5) : ''}${Number(shift.ativo) ? '' : ' · inativo'}</div><div class="small">${(shift.pessoas || []).map(function(p) { return escAdmin(p.nome); }).join(', ')}</div></div><button class="btn btn-sm btn-outline-primary ${gerente ? 'editar-equipe-gerente' : 'editar-turno'}" data-id="${shift.id}">${gerente ? 'Configurar equipe padrão' : 'Editar'}</button></div></article>`;
   }).join('') || '<div class="text-secondary">Nenhum turno cadastrado.</div>');
   $('#lista-alertas').html((adminProducao.alertas || []).map(function(alert) {
     var system = Number(alert.chave_sistema) === 1;
     return `<div class="col-12 col-lg-6"><form class="border rounded p-3 form-alerta"><input type="hidden" name="tipo" value="alerta"><input type="hidden" name="id" value="${alert.id}"><div class="d-flex justify-content-between align-items-center mb-2"><strong>${escAdmin(alert.titulo)}</strong><span class="badge ${system ? 'text-bg-primary' : 'text-bg-info'}">${system ? 'Sistema' : 'Personalizado'}</span></div><label class="form-label small">Título</label><input class="form-control mb-2" name="titulo" value="${escAdmin(alert.titulo)}" required><label class="form-label small">Mensagem</label><textarea class="form-control mb-2" name="mensagem" required>${escAdmin(alert.mensagem)}</textarea><div class="row g-2"><div class="col"><label class="form-label small">${system ? 'Horário definido no turno' : 'Horário'}</label><input type="time" class="form-control" name="horario" value="${escAdmin(alert.horario || '')}" ${system ? 'disabled' : ''}></div><div class="col"><label class="form-label small">Tolerância (min)</label><input type="number" min="0" max="240" class="form-control" name="minuto_tolerancia" value="${alert.minuto_tolerancia}"></div><div class="col"><label class="form-label small">Prazo (min)</label><input type="number" min="1" max="60" class="form-control" name="minutos_resposta" value="${alert.minutos_resposta}"></div></div>${system ? '<div class="small text-secondary my-2">Este alerta permanece ativo.</div>' : `<div class="form-check my-2"><input type="checkbox" class="form-check-input" name="habilitado" value="1" ${Number(alert.habilitado) ? 'checked' : ''}><label class="form-check-label">Ativo</label></div>`}<button class="btn btn-sm btn-primary">Salvar alerta</button></form></div>`;
   }).join(''));
+}
+function editarEquipeGerente(id) {
+  var shift = (adminProducao.turnos || []).find(function(item) { return Number(item.id) === id; });
+  if (!shift) return;
+  $('#equipe-gerente-turno-id').val(shift.id);
+  $('#form-equipe-gerente').removeClass('d-none');
+  var selected = (shift.pessoas || []).map(function(person) { return Number(person.id); });
+  $('#equipe-gerente-pessoas').html((adminProducao.pessoas || []).filter(function(person) { return Number(person.ativo); }).map(function(person) {
+    return `<label class="form-check form-check-inline"><input class="form-check-input turno-person" type="checkbox" value="${person.id}" ${selected.includes(Number(person.id)) ? 'checked' : ''}><span class="form-check-label">${escAdmin(person.nome)}</span></label>`;
+  }).join('') || '<span class="text-secondary">Cadastre pessoas primeiro.</span>');
+  $('#form-equipe-gerente').attr('aria-label', `Equipe padrão de ${shift.nome}`);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 function editarTurno(id) {
   var shift = (adminProducao.turnos || []).find(function(item) { return Number(item.id) === id; });

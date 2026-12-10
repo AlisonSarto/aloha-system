@@ -21,7 +21,8 @@
     $cargo = $_SESSION['cargo'];
     $access = $_SESSION['cargo']['access'] ?? [];
     $admin = $cargo['nome'] == 'Admin' ? true : false;
-    $menuHabilitado = ($cargo['nome'] ?? '') !== 'Gerente';
+    $gerente = ($cargo['nome'] ?? '') === 'Gerente';
+    $menuHabilitado = true;
     $setupCompleto = fabricaVerificarSetup($conn);
 
     if ($setupCompleto === false) {
@@ -44,7 +45,7 @@
       ]);
     }
 
-    if ($menuHabilitado && $admin === false && hasAccess($conn, (int) $_SESSION['cargo']['id'], 'estoque', 'visualizar')) {
+    if ($menuHabilitado && !$gerente && $admin === false && hasAccess($conn, (int) $_SESSION['cargo']['id'], 'estoque', 'visualizar')) {
       $navbar[] = [ 'type' => 'collapse', 'title' => 'Operações', 'icon' => 'boxes-stacked', 'pages' => [
         [ 'type' => 'link', 'title' => 'Início', 'icon' => 'house', 'path' => 'estoque' ],
         [ 'type' => 'link', 'title' => 'Entrada de carrinhos', 'icon' => 'cart-plus', 'path' => 'estoque/entrada-carrinho' ],
@@ -57,10 +58,11 @@
       $navbar[] = [ 'type' => 'collapse', 'title' => 'Relatórios', 'icon' => 'chart-line', 'pages' => [
         [ 'type' => 'link', 'title' => 'Produção por usuário', 'icon' => 'clipboard-check', 'path' => 'estoque/relatorio' ]
       ]];
-      $navbar[] = [ 'type' => 'collapse', 'title' => 'Produção', 'icon' => 'gears', 'pages' => [
-        [ 'type' => 'link', 'title' => 'Turnos e alertas', 'icon' => 'clock', 'path' => 'producao-admin' ],
-        [ 'type' => 'link', 'title' => 'Enviar alerta imediato', 'icon' => 'bell', 'path' => 'producao-alerta-imediato' ]
-      ]];
+    }
+    if ($admin === true || $gerente) {
+      $pages = [ [ 'type' => 'link', 'title' => 'Turnos e alertas', 'icon' => 'clock', 'path' => 'producao-admin' ] ];
+      if ($admin) $pages[] = [ 'type' => 'link', 'title' => 'Enviar alerta imediato', 'icon' => 'bell', 'path' => 'producao-alerta-imediato' ];
+      $navbar[] = [ 'type' => 'collapse', 'title' => 'Produção', 'icon' => 'gears', 'pages' => $pages ];
     }
 
     //? Admin

@@ -25,6 +25,12 @@ try {
     $grant = $pdo->prepare('INSERT IGNORE INTO cargo_permissoes (cargo_id,permissao_id) VALUES (?,?)');
     $grant->execute([$managerRole, (int) $permission]);
   }
+  $otherManager = $pdo->query("SELECT id FROM usuarios WHERE email='outro.gerente.teste@aloha.com' LIMIT 1")->fetchColumn();
+  if (!$otherManager) {
+    $insert = $pdo->prepare('INSERT INTO usuarios (nome,email,senha,cargo_id) VALUES (?,?,?,?)');
+    $insert->execute(['Outro gerente de teste', 'outro.gerente.teste@aloha.com', 'teste123', $managerRole]);
+    $otherManager = (int) $pdo->lastInsertId();
+  }
   $permission = $pdo->query("SELECT id FROM permissoes WHERE pagina='estoque' AND funcao='adicionar' LIMIT 1")->fetchColumn();
   if ($permission) {
     $grant = $pdo->prepare('INSERT IGNORE INTO cargo_permissoes (cargo_id,permissao_id) VALUES (?,?)');
@@ -38,6 +44,18 @@ try {
     $manager = (int) $pdo->lastInsertId();
   }
 
+  $operatorRole = (int) $pdo->query("SELECT id FROM cargos WHERE cargo='Operador de Teste' LIMIT 1")->fetchColumn();
+  if (!$operatorRole) {
+    $pdo->exec("INSERT INTO cargos (cargo) VALUES ('Operador de Teste')");
+    $operatorRole = (int) $pdo->lastInsertId();
+  }
+  $operator = $pdo->query("SELECT id FROM usuarios WHERE email='operador.teste@aloha.com' LIMIT 1")->fetchColumn();
+  if (!$operator) {
+    $insert = $pdo->prepare('INSERT INTO usuarios (nome,email,senha,cargo_id) VALUES (?,?,?,?)');
+    $insert->execute(['Operador sem permissões', 'operador.teste@aloha.com', 'teste123', $operatorRole]);
+    $operator = (int) $pdo->lastInsertId();
+  }
+
   $factory = $pdo->query("SELECT id FROM fabricas WHERE nome='Fábrica Fictícia (TESTE)' LIMIT 1")->fetchColumn();
   if (!$factory) {
     $insert = $pdo->prepare('INSERT INTO fabricas (nome,access_token,secret_access_token,loja_id,loja_nome) VALUES (?,?,?,?,?)');
@@ -46,7 +64,16 @@ try {
   }
   $link = $pdo->prepare('INSERT IGNORE INTO fabrica_usuarios (fabrica_id,usuario_id) VALUES (?,?)');
   $link->execute([(int) $factory, (int) $manager]);
+  $link->execute([(int) $factory, (int) $otherManager]);
   $link->execute([(int) $factory, (int) $admin]);
+  $link->execute([(int) $factory, (int) $operator]);
+
+  $findOtherShift = $pdo->prepare("SELECT id FROM producao_turnos WHERE fabrica_id=? AND nome='Turno de Outro Gerente (TESTE)' LIMIT 1");
+  $findOtherShift->execute([(int) $factory]);
+  if (!$findOtherShift->fetchColumn()) {
+    $insertOtherShift = $pdo->prepare('INSERT INTO producao_turnos (fabrica_id,nome,gerente_id,inicio,fim,ativo,criado_em) VALUES (?,?,?,?,?,1,NOW())');
+    $insertOtherShift->execute([(int) $factory, 'Turno de Outro Gerente (TESTE)', (int) $otherManager, '09:00', '18:00']);
+  }
 
   $brand = $pdo->query('SELECT id FROM marcas WHERE fabrica_id=' . (int) $factory . " AND nome='Marca Fictícia' LIMIT 1")->fetchColumn();
   if (!$brand) {
@@ -106,7 +133,9 @@ try {
       $extraFactory = (int) $pdo->lastInsertId();
     }
     $link->execute([(int) $extraFactory, (int) $manager]);
+    $link->execute([(int) $extraFactory, (int) $otherManager]);
     $link->execute([(int) $extraFactory, (int) $admin]);
+    $link->execute([(int) $extraFactory, (int) $operator]);
     foreach (['Marca Tropical (TESTE)', 'Marca Praia (TESTE)'] as $brandName) $ensureBrand($pdo, (int) $extraFactory, $brandName);
 
     $teamPeople = [];
@@ -137,7 +166,7 @@ try {
   }
 
   $pdo->commit();
-  echo "Dados fictícios prontos. Admin: admin@aloha.com / 123. Gerente: gerente.teste@aloha.com / teste123.\n";
+  echo "Dados fictícios prontos. Admin: admin@aloha.com / 123. Gerente: gerente.teste@aloha.com / teste123. Operador sem permissões: operador.teste@aloha.com / teste123.\n";
 } catch (Throwable $error) {
   if ($pdo->inTransaction()) $pdo->rollBack();
   fwrite(STDERR, 'Falha ao carregar dados fictícios: ' . $error->getMessage() . "\n");

@@ -1,0 +1,37 @@
+name: aloha-system-test
+
+services:
+  app:
+    build:
+      context: .
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${APP_EXTERNAL_PORT:-8001}:80"
+    volumes:
+      - .:/var/www/html
+      - ./.volumes/test/uploads:/var/www/html/uploads
+    environment:
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: aloha_system_test
+      DB_USER: aloha_test
+      DB_PASS: aloha_test_only
+      ALOHA_ACCESS: "true"
+      TOKEN: test-token-only
+      GESTAO_CLICK_MOCK: "1"
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: aloha_system_test
+      MYSQL_USER: aloha_test
+      MYSQL_PASSWORD: aloha_test_only
+      MYSQL_ROOT_PASSWORD: aloha_root_test_only
+    volumes:
+      - ./.volumes/test/db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20

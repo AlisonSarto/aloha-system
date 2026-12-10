@@ -1,11 +1,14 @@
 <?php
-include $_SERVER['DOCUMENT_ROOT'].'/server/funcs/access.php'; accessApi('fabricas','visualizar'); fabricaExigirAdmin();
+include $_SERVER['DOCUMENT_ROOT'].'/server/funcs/access.php'; accessApi('estoque','visualizar');
+if (!in_array($_SESSION['cargo']['nome'] ?? '', ['Admin', 'Gerente'], true)) send(['status'=>403,'message'=>'Apenas administradores e gerentes podem configurar a produção.']);
 include_once $_SERVER['DOCUMENT_ROOT'].'/server/funcs/producao.php';
 $fid=(int)($_SESSION['fabrica_id']??0); if($fid<1)send(['status'=>400,'message'=>'Selecione uma fábrica']);
+$manager = !fabricaAdmin(); $uid=(int)($_SESSION['id']??0);
 if($_SERVER['REQUEST_METHOD']==='GET'){
  $p=$conn->prepare('SELECT id,nome,ativo FROM producao_pessoas WHERE fabrica_id=? ORDER BY nome');$p->bind_param('i',$fid);$p->execute();$people=$p->get_result()->fetch_all(MYSQLI_ASSOC);
- $s=$conn->prepare("SELECT t.*,COALESCE(u.nome,'Gerente removido') gerente_nome FROM producao_turnos t LEFT JOIN usuarios u ON u.id=t.gerente_id WHERE t.fabrica_id=? ORDER BY t.nome");$s->bind_param('i',$fid);$s->execute();$shifts=$s->get_result()->fetch_all(MYSQLI_ASSOC);
+ if($manager){$s=$conn->prepare("SELECT t.*,COALESCE(u.nome,'Gerente removido') gerente_nome FROM producao_turnos t LEFT JOIN usuarios u ON u.id=t.gerente_id WHERE t.fabrica_id=? AND t.gerente_id=? ORDER BY t.nome");$s->bind_param('ii',$fid,$uid);}else{$s=$conn->prepare("SELECT t.*,COALESCE(u.nome,'Gerente removido') gerente_nome FROM producao_turnos t LEFT JOIN usuarios u ON u.id=t.gerente_id WHERE t.fabrica_id=? ORDER BY t.nome");$s->bind_param('i',$fid);}$s->execute();$shifts=$s->get_result()->fetch_all(MYSQLI_ASSOC);
  foreach($shifts as &$turn){$q=$conn->prepare('SELECT p.id,p.nome FROM producao_turno_pessoas tp JOIN producao_pessoas p ON p.id=tp.pessoa_id WHERE tp.turno_id=? ORDER BY p.nome');$q->bind_param('i',$turn['id']);$q->execute();$turn['pessoas']=$q->get_result()->fetch_all(MYSQLI_ASSOC);}unset($turn);
+ if($manager)send(['status'=>200,'perfil_gerente'=>true,'pessoas'=>$people,'turnos'=>$shifts]);
  $a=$conn->prepare("SELECT id,codigo,titulo,mensagem,tipo,habilitado,minuto_tolerancia,minutos_resposta,horario,recorrencia,chave_sistema FROM producao_alertas WHERE fabrica_id=? AND (chave_sistema=1 OR (tipo<>'imediato' AND horario IS NOT NULL)) ORDER BY chave_sistema DESC,titulo");$a->bind_param('i',$fid);$a->execute();$alerts=$a->get_result()->fetch_all(MYSQLI_ASSOC);
  $u=$conn->prepare('SELECT u.id,u.nome FROM usuarios u JOIN fabrica_usuarios fu ON fu.usuario_id=u.id WHERE fu.fabrica_id=? ORDER BY u.nome');$u->bind_param('i',$fid);$u->execute();$managers=$u->get_result()->fetch_all(MYSQLI_ASSOC);
  $r=$conn->prepare("SELECT e.id,e.status,e.inicio,t.nome turno_nome,COALESCE(u.nome,'Gerente removido') gerente_nome,(SELECT COUNT(*) FROM producao_execucao_pessoas ep WHERE ep.execucao_id=e.id AND ep.presente=1) presentes FROM producao_execucoes e JOIN producao_turnos t ON t.id=e.turno_id LEFT JOIN usuarios u ON u.id=e.gerente_id WHERE e.fabrica_id=? AND e.status IN ('ativa','pausa') ORDER BY e.inicio DESC,e.id DESC");$r->bind_param('i',$fid);$r->execute();$runs=$r->get_result()->fetch_all(MYSQLI_ASSOC);
@@ -14,6 +17,18 @@ if($_SERVER['REQUEST_METHOD']==='GET'){
 }
 if($_SERVER['REQUEST_METHOD']!=='POST')send(['status'=>405,'message'=>'Método não aceitado']);
 $type=$_POST['tipo']??'';
+if($manager && !in_array($type, ['pessoa', 'equipe_turno'], true)) send(['status'=>403,'message'=>'Gerentes só podem editar pessoas e a equipe padrão dos próprios turnos.']);
+if($type==='equipe_turno'){
+ $turno=(int)($_POST['turno_id']??0);$pessoas=$_POST['pessoas']??[];
+ if($turno<1||!is_array($pessoas))send(['status'=>400,'message'=>'Turno ou equipe inválidos.']);
+ $s=$conn->prepare('SELECT id FROM producao_turnos WHERE id=? AND fabrica_id=?'.($manager?' AND gerente_id=?':''));
+ if($manager)$s->bind_param('iii',$turno,$fid,$uid);else $s->bind_param('ii',$turno,$fid);
+ $s->execute();if(!$s->get_result()->fetch_assoc())send(['status'=>404,'message'=>'Turno não encontrado ou sem acesso.']);
+ $ids=array_values(array_unique(array_map('intval',$pessoas)));
+ foreach($ids as $personId){$valid=$conn->prepare('SELECT 1 FROM producao_pessoas WHERE id=? AND fabrica_id=? AND ativo=1');$valid->bind_param('ii',$personId,$fid);$valid->execute();if(!$valid->get_result()->fetch_assoc())send(['status'=>400,'message'=>'Selecione apenas pessoas ativas desta fábrica.']);}
+ $conn->begin_transaction();try{$d=$conn->prepare('DELETE FROM producao_turno_pessoas WHERE turno_id=?');$d->bind_param('i',$turno);$d->execute();$insert=$conn->prepare('INSERT INTO producao_turno_pessoas (turno_id,pessoa_id) VALUES (?,?)');foreach($ids as $personId){$insert->bind_param('ii',$turno,$personId);$insert->execute();}$conn->commit();}catch(Throwable $e){$conn->rollback();send(['status'=>500,'message'=>'Não foi possível salvar a equipe padrão.']);}
+ send(['status'=>200,'message'=>'Equipe padrão salva.']);
+}
 if($type==='meta'){
  $colaboradores=filter_var($_POST['colaboradores']??null,FILTER_VALIDATE_INT);$pacotes=str_replace(',','.',trim((string)($_POST['pacotes_por_hora']??'')));
  if($colaboradores===false||$colaboradores<1||$colaboradores>500||!is_numeric($pacotes)||(float)$pacotes<=0||(float)$pacotes>1000000)send(['status'=>400,'message'=>'Informe uma quantidade de colaboradores entre 1 e 500 e uma meta maior que zero.']);
@@ -50,7 +65,7 @@ if($type==='alerta_imediato'){
  }catch(Throwable $e){try{$conn->rollback();}catch(Throwable $rollbackError){}error_log('[producao-alerta-imediato] fabrica='.$fid.' erro='.$e->getMessage());send(['status'=>500,'message'=>'Não foi possível enviar o alerta imediato.']);}
  send(['status'=>200,'message'=>'Alerta enviado para '.count($runIds).' turno(s) ativo(s).','enviados'=>count($runIds)]);
 }
-if($type==='pessoa'){$id=(int)($_POST['id']??0);$nome=trim($_POST['nome']??'');$ativo=(int)($_POST['ativo']??1);if($nome===''||mb_strlen($nome)>120)send(['status'=>400,'message'=>'Informe um nome com até 120 caracteres.']);if($id){$s=$conn->prepare('UPDATE producao_pessoas SET nome=?,ativo=? WHERE id=? AND fabrica_id=?');$s->bind_param('siii',$nome,$ativo,$id,$fid);}else{$s=$conn->prepare('INSERT INTO producao_pessoas (fabrica_id,nome,ativo,criado_em) VALUES (?,?,1,NOW())');$s->bind_param('is',$fid,$nome);}if(!$s->execute())send(['status'=>500,'message'=>'Não foi possível salvar a pessoa.']);send(['status'=>200,'message'=>'Pessoa salva.']);}
+if($type==='pessoa'){$id=(int)($_POST['id']??0);$nome=trim($_POST['nome']??'');$ativo=(int)($_POST['ativo']??1);if($nome===''||mb_strlen($nome)>120||!in_array($ativo,[0,1],true))send(['status'=>400,'message'=>'Informe um nome com até 120 caracteres e um status válido.']);if($id){$s=$conn->prepare('UPDATE producao_pessoas SET nome=?,ativo=? WHERE id=? AND fabrica_id=?');$s->bind_param('siii',$nome,$ativo,$id,$fid);}else{$s=$conn->prepare('INSERT INTO producao_pessoas (fabrica_id,nome,ativo,criado_em) VALUES (?,?,1,NOW())');$s->bind_param('is',$fid,$nome);}if(!$s->execute())send(['status'=>500,'message'=>'Não foi possível salvar a pessoa.']);send(['status'=>200,'message'=>'Pessoa salva.']);}
 if($type==='turno'){$id=(int)($_POST['id']??0);$nome=trim($_POST['nome']??'');$gerente=(int)($_POST['gerente_id']??0);$inicio=$_POST['inicio']??'';$fim=$_POST['fim']??'';$almocoInicio=($_POST['almoco_inicio']??'')?:null;$almocoFim=($_POST['almoco_fim']??'')?:null;$ativo=(int)($_POST['ativo']??1);$pessoas=$_POST['pessoas']??[];
  if($nome===''||!preg_match('/^([01]\d|2[0-3]):[0-5]\d$/',$inicio)||!preg_match('/^([01]\d|2[0-3]):[0-5]\d$/',$fim)||$inicio===$fim||($almocoInicio&&!$almocoFim)||(!$almocoInicio&&$almocoFim))send(['status'=>400,'message'=>'Preencha nome e horários válidos; início e fim do turno devem ser diferentes e almoço exige início e fim.']);
  if($almocoInicio){$toMin=fn($time)=>(int)substr($time,0,2)*60+(int)substr($time,3,2);$s0=$toMin($inicio);$e0=$toMin($fim);if($e0<=$s0)$e0+=1440;$l0=$toMin($almocoInicio);$l1=$toMin($almocoFim);if($l0<=$s0)$l0+=1440;if($l1<=$l0)$l1+=1440;if($l0<$s0||$l1>$e0||$l1<=$l0)send(['status'=>400,'message'=>'O almoço deve iniciar e terminar dentro do horário do turno.']);}
