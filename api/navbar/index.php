@@ -59,6 +59,7 @@
       ]];
       $navbar[] = [ 'type' => 'collapse', 'title' => 'Produção', 'icon' => 'gears', 'pages' => [
         [ 'type' => 'link', 'title' => 'Turnos e alertas', 'icon' => 'clock', 'path' => 'producao-admin' ],
+        [ 'type' => 'link', 'title' => 'Notificações via webhook', 'icon' => 'link', 'path' => 'producao-webhook' ],
         [ 'type' => 'link', 'title' => 'Enviar alerta imediato', 'icon' => 'bell', 'path' => 'producao-alerta-imediato' ]
       ]];
     }

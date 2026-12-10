@@ -83,10 +83,35 @@ function producaoEvento($conn, int $execucaoId, string $tipo, string $titulo, st
 function producaoFormatarQuantidade(float $quantidade): string {
   return rtrim(rtrim(number_format($quantidade, 3, ',', '.'), '0'), ',');
 }
+function producaoWebhookUrlValida(string $url): bool {
+  if ($url === '' || strlen($url) > 2048 || filter_var($url, FILTER_VALIDATE_URL) === false) return false;
+  $partes = parse_url($url);
+  return is_array($partes) && in_array(strtolower($partes['scheme'] ?? ''), ['http', 'https'], true)
+    && empty($partes['user']) && empty($partes['pass']) && empty($partes['fragment']);
+}
+function producaoEnviarWebhook(string $url, string $mensagem): array {
+  if (!producaoWebhookUrlValida($url)) return ['ok' => false, 'status' => 0, 'erro' => 'URL de webhook inválida.'];
+  $payload = json_encode(['mensagem' => $mensagem], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+  $curl = curl_init($url);
+  curl_setopt_array($curl, [
+    CURLOPT_POST => true,
+    CURLOPT_POSTFIELDS => $payload,
+    CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_CONNECTTIMEOUT => 3,
+    CURLOPT_TIMEOUT => 5,
+    CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+    CURLOPT_FOLLOWLOCATION => false
+  ]);
+  $response = curl_exec($curl);
+  $erro = curl_error($curl);
+  $status = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+  curl_close($curl);
+  return ['ok' => $response !== false && $status >= 200 && $status < 300, 'status' => $status, 'erro' => $erro];
+}
 function producaoEnviarResumoTurno(mysqli $conn, int $execucaoId): void {
-  $webhook = 'https://new-backend.botconversa.com.br/api/v1/webhooks-automation/catch/11565/44Kovedc6rak/';
   try {
-    $turno = $conn->prepare('SELECT t.nome, e.inicio FROM producao_execucoes e JOIN producao_turnos t ON t.id=e.turno_id WHERE e.id=?');
+    $turno = $conn->prepare('SELECT t.nome, e.inicio, f.webhook_producao_url FROM producao_execucoes e JOIN producao_turnos t ON t.id=e.turno_id JOIN fabricas f ON f.id=e.fabrica_id WHERE e.id=?');
     $turno->bind_param('i', $execucaoId); $turno->execute();
     $dadosTurno = producaoStmtFetchAssoc($turno);
     if (!$dadosTurno) throw new RuntimeException('Execução não encontrada para montar o resumo.');
@@ -114,22 +139,9 @@ function producaoEnviarResumoTurno(mysqli $conn, int $execucaoId): void {
       ? '💰 Custo estimado por unidade: R$ '.number_format(($pessoasTrabalharam * 100) / $total, 2, ',', '.')
       : '💰 Custo estimado por unidade: não calculado (sem produção)';
 
-    $payload = json_encode(['mensagem' => implode("\n", $linhas)], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
-    $curl = curl_init($webhook);
-    curl_setopt_array($curl, [
-      CURLOPT_POST => true,
-      CURLOPT_POSTFIELDS => $payload,
-      CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-      CURLOPT_RETURNTRANSFER => true,
-      CURLOPT_CONNECTTIMEOUT => 3,
-      CURLOPT_TIMEOUT => 5
-    ]);
-    $response = curl_exec($curl);
-    $error = curl_error($curl);
-    $status = (int)curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
-    curl_close($curl);
-    if ($response === false || $status < 200 || $status >= 300) {
-      error_log('[producao-resumo] execucao='.$execucaoId.' webhook_status='.$status.' erro='.($error ?: 'resposta HTTP inválida'));
+    $resultado = producaoEnviarWebhook((string) $dadosTurno['webhook_producao_url'], implode("\n", $linhas));
+    if (!$resultado['ok']) {
+      error_log('[producao-resumo] execucao='.$execucaoId.' webhook_status='.$resultado['status'].' erro='.($resultado['erro'] ?: 'resposta HTTP inválida'));
     }
   } catch (Throwable $e) {
     error_log('[producao-resumo] execucao='.$execucaoId.' erro='.$e->getMessage());
