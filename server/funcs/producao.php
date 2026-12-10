@@ -21,7 +21,7 @@ function producaoStmtFetchAll(mysqli_stmt $stmt): array {
   }
 }
 function producaoExecucaoAtiva($conn, int $usuarioId, int $fabricaId): ?array {
-  $stmt = $conn->prepare("SELECT e.*, t.nome AS turno_nome, t.almoco_inicio, t.almoco_fim FROM producao_execucoes e JOIN producao_turnos t ON t.id=e.turno_id WHERE e.fabrica_id=? AND e.gerente_id=? AND e.status IN ('ativa','pausa') ORDER BY e.inicio DESC LIMIT 1");
+  $stmt = $conn->prepare("SELECT e.*, t.nome AS turno_nome, t.inicio AS turno_inicio, t.fim AS turno_fim, t.almoco_inicio, t.almoco_fim, t.tolerancia_minutos FROM producao_execucoes e JOIN producao_turnos t ON t.id=e.turno_id WHERE e.fabrica_id=? AND e.gerente_id=? AND e.status IN ('ativa','pausa') ORDER BY e.inicio DESC LIMIT 1");
   $stmt->bind_param('ii', $fabricaId, $usuarioId); $stmt->execute();
   return producaoStmtFetchAssoc($stmt);
 }
@@ -33,6 +33,39 @@ function producaoAgora($conn): string {
   } finally {
     $result->free();
   }
+}
+function producaoHorarioPlanejado(array $execucao, string $etapa, string $registrado): string {
+  $campos = ['inicio' => 'turno_inicio', 'pausa' => 'almoco_inicio', 'retorno' => 'almoco_fim', 'fim' => 'turno_fim'];
+  $campo = $campos[$etapa] ?? null;
+  if (!$campo || empty($execucao[$campo])) return $registrado;
+  $timezone = new DateTimeZone('Etc/GMT+3');
+  $registro = new DateTimeImmutable($registrado, $timezone);
+  $inicioExecucao = new DateTimeImmutable($execucao['inicio'] ?? $registrado, $timezone);
+  $base = $inicioExecucao->setTime(0, 0);
+  $horarios = ['turno_inicio', 'almoco_inicio', 'almoco_fim', 'turno_fim'];
+  $anterior = null;
+  foreach ($horarios as $horario) {
+    if (empty($execucao[$horario])) continue;
+    $planejado = $base->setTime((int)substr($execucao[$horario], 0, 2), (int)substr($execucao[$horario], 3, 2));
+    if ($anterior && $planejado <= $anterior) $planejado = $planejado->modify('+1 day');
+    if ($horario === $campo) {
+      $distancia = abs($registro->getTimestamp() - $planejado->getTimestamp());
+      return $distancia <= max(0, (int)($execucao['tolerancia_minutos'] ?? 30)) * 60 ? $planejado->format('Y-m-d H:i:s') : $registrado;
+    }
+    $anterior = $planejado;
+  }
+  return $registrado;
+}
+function producaoAlinharRegistroEtapa(array $execucao, string $registrado): string {
+  $melhor = $registrado;
+  $menorDistancia = PHP_INT_MAX;
+  foreach (['inicio', 'pausa', 'retorno', 'fim'] as $etapa) {
+    $ajustado = producaoHorarioPlanejado($execucao, $etapa, $registrado);
+    if ($ajustado === $registrado) continue;
+    $distancia = abs(strtotime($registrado) - strtotime($ajustado));
+    if ($distancia < $menorDistancia) { $melhor = $ajustado; $menorDistancia = $distancia; }
+  }
+  return $melhor;
 }
 function producaoAbrirPresencasAtivas($conn, int $execucaoId, string $inicio): void {
   $open=$conn->prepare('SELECT pessoa_id FROM producao_execucao_presencas WHERE execucao_id=? AND fim IS NULL');
@@ -61,6 +94,9 @@ function producaoFecharPresencas($conn, int $execucaoId, string $fim, ?int $pess
 }
 function producaoTransicionarExecucao($conn, int $execucaoId, string $de, string $para, string $tipo, string $titulo, string $detalhes = '', bool $automatico = false, ?string $chave = null): bool {
   $momento=producaoAgora($conn);
+  $q=$conn->prepare("SELECT e.inicio,t.inicio turno_inicio,t.fim turno_fim,t.almoco_inicio,t.almoco_fim,t.tolerancia_minutos FROM producao_execucoes e JOIN producao_turnos t ON t.id=e.turno_id WHERE e.id=?");
+  $q->bind_param('i',$execucaoId);$q->execute();$dados=$q->get_result()->fetch_assoc();$q->close();
+  if($dados)$momento=producaoHorarioPlanejado($dados,$tipo,$momento);
   if ($para === 'encerrada') {
     $stmt=$conn->prepare("UPDATE producao_execucoes SET status='encerrada',fim=? WHERE id=? AND status=?");
     $stmt->bind_param('sis',$momento,$execucaoId,$de);
