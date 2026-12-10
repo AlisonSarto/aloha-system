@@ -20,6 +20,19 @@ if($type==='meta'){
  $valor=(float)$pacotes;$s=$conn->prepare('INSERT INTO producao_metas (fabrica_id,colaboradores,pacotes_por_hora) VALUES (?,?,?) ON DUPLICATE KEY UPDATE pacotes_por_hora=VALUES(pacotes_por_hora)');$s->bind_param('iid',$fid,$colaboradores,$valor);if(!$s->execute())send(['status'=>500,'message'=>'Não foi possível salvar a meta.']);send(['status'=>200,'message'=>'Meta salva.']);
 }
 if($type==='excluir_meta'){$id=(int)($_POST['id']??0);$s=$conn->prepare('DELETE FROM producao_metas WHERE id=? AND fabrica_id=?');$s->bind_param('ii',$id,$fid);$s->execute();if(!$s->affected_rows)send(['status'=>404,'message'=>'Meta não encontrada.']);send(['status'=>200,'message'=>'Meta removida.']);}
+if($type==='excluir_turno'){
+ $id=(int)($_POST['id']??0);if($id<1)send(['status'=>400,'message'=>'Turno inválido.']);
+ try{
+  $conn->begin_transaction();
+  $shift=$conn->prepare('SELECT id FROM producao_turnos WHERE id=? AND fabrica_id=? FOR UPDATE');$shift->bind_param('ii',$id,$fid);$shift->execute();
+  if(!$shift->get_result()->fetch_assoc()){$conn->rollback();send(['status'=>404,'message'=>'Turno não encontrado.']);}
+  $related=$conn->prepare('SELECT COUNT(*) total FROM producao_execucoes WHERE turno_id=?');$related->bind_param('i',$id);$related->execute();$count=(int)$related->get_result()->fetch_assoc()['total'];
+  if($count){$conn->rollback();send(['status'=>409,'message'=>'Este turno não pode ser excluído porque possui '.$count.' registro(s) de produção relacionado(s). Os dados foram preservados.']);}
+  $delete=$conn->prepare('DELETE FROM producao_turnos WHERE id=? AND fabrica_id=?');$delete->bind_param('ii',$id,$fid);$delete->execute();
+  if(!$delete->affected_rows){$conn->rollback();send(['status'=>404,'message'=>'Turno não encontrado.']);}
+  $conn->commit();send(['status'=>200,'message'=>'Turno excluído.']);
+ }catch(Throwable $e){try{$conn->rollback();}catch(Throwable $rollbackError){}if((int)$e->getCode()===1451)send(['status'=>409,'message'=>'Este turno possui registros relacionados e não pode ser excluído. Os dados relacionados foram preservados.']);error_log('[producao-turno-excluir] fabrica='.$fid.' turno='.$id.' erro='.$e->getMessage());send(['status'=>500,'message'=>'Não foi possível excluir o turno.']);}
+}
 if($type==='excluir_pessoa'){
  $id=(int)($_POST['id']??0);if($id<1)send(['status'=>400,'message'=>'Pessoa inválida.']);
  $conn->begin_transaction();

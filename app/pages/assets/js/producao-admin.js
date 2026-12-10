@@ -49,6 +49,13 @@ $(function() {
   });
   $('#turno-limpar').on('click', function() { $('#turno-id').val(''); });
   $('#lista-turnos').on('click', '.editar-turno', function() { editarTurno(Number($(this).data('id'))); });
+  $('#lista-turnos').on('click', '.excluir-turno', function() {
+    var id = Number($(this).data('id'));
+    var shift = (adminProducao.turnos || []).find(function(item) { return Number(item.id) === id; });
+    if (shift && confirm(`Excluir o turno ${shift.nome}? Esta ação não pode ser desfeita.`)) {
+      salvarAdmin({ tipo: 'excluir_turno', id: id });
+    }
+  });
   $('#form-alerta-novo').on('submit', function(event) {
     event.preventDefault();
     salvarAdmin({ tipo: 'novo_alerta', titulo: $('#novo-alerta-titulo').val(), mensagem: $('#novo-alerta-msg').val(), horario: $('#novo-alerta-hora').val(), recorrencia: $('#novo-alerta-rec').val() });
@@ -83,6 +90,7 @@ function salvarAdmin(data) {
     mensagemAdmin(result.message, true);
     if (data.tipo === 'pessoa') $('#form-pessoa')[0].reset();
     if (data.tipo === 'turno') $('#form-turno')[0].reset();
+    if (data.tipo === 'excluir_turno' && Number($('#turno-id').val()) === Number(data.id)) $('#form-turno')[0].reset();
     if (data.tipo === 'novo_alerta') $('#form-alerta-novo')[0].reset();
     if (data.tipo === 'meta') $('#form-meta')[0].reset();
     carregarAdmin();
@@ -106,7 +114,7 @@ function desenharAdmin() {
     return `<label class="form-check form-check-inline"><input class="form-check-input turno-person" type="checkbox" value="${person.id}"><span class="form-check-label">${escAdmin(person.nome)}</span></label>`;
   }).join('') || '<span class="text-secondary">Cadastre pessoas primeiro.</span>');
   $('#lista-turnos').html((adminProducao.turnos || []).map(function(shift) {
-    return `<article class="border rounded p-3 mt-2"><div class="d-flex justify-content-between"><div><strong>${escAdmin(shift.nome)}</strong> · ${escAdmin(shift.gerente_nome)}<div class="small text-secondary">${shift.inicio.slice(0,5)}–${shift.fim.slice(0,5)}${shift.almoco_inicio ? ' · almoço '+shift.almoco_inicio.slice(0,5)+'–'+shift.almoco_fim.slice(0,5) : ''}${Number(shift.ativo) ? '' : ' · inativo'}</div><div class="small">${(shift.pessoas || []).map(function(p) { return escAdmin(p.nome); }).join(', ')}</div></div><button class="btn btn-sm btn-outline-primary editar-turno" data-id="${shift.id}">Editar</button></div></article>`;
+    return `<article class="border rounded p-3 mt-2"><div class="d-flex justify-content-between gap-2"><div><strong>${escAdmin(shift.nome)}</strong> · ${escAdmin(shift.gerente_nome)}<div class="small text-secondary">${shift.inicio.slice(0,5)}–${shift.fim.slice(0,5)}${shift.almoco_inicio ? ' · almoço '+shift.almoco_inicio.slice(0,5)+'–'+shift.almoco_fim.slice(0,5) : ''}${Number(shift.ativo) ? '' : ' · inativo'}</div><div class="small">${(shift.pessoas || []).map(function(p) { return escAdmin(p.nome); }).join(', ')}</div></div><div class="d-flex gap-1 flex-shrink-0"><button type="button" class="btn btn-sm btn-outline-primary editar-turno" data-id="${shift.id}">Editar</button><button type="button" class="btn btn-sm btn-outline-danger excluir-turno" data-id="${shift.id}">Excluir</button></div></div></article>`;
   }).join('') || '<div class="text-secondary">Nenhum turno cadastrado.</div>');
   $('#lista-alertas').html((adminProducao.alertas || []).map(function(alert) {
     var system = Number(alert.chave_sistema) === 1;
