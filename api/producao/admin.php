@@ -20,6 +20,18 @@ if($type==='meta'){
  $valor=(float)$pacotes;$s=$conn->prepare('INSERT INTO producao_metas (fabrica_id,colaboradores,pacotes_por_hora) VALUES (?,?,?) ON DUPLICATE KEY UPDATE pacotes_por_hora=VALUES(pacotes_por_hora)');$s->bind_param('iid',$fid,$colaboradores,$valor);if(!$s->execute())send(['status'=>500,'message'=>'Não foi possível salvar a meta.']);send(['status'=>200,'message'=>'Meta salva.']);
 }
 if($type==='excluir_meta'){$id=(int)($_POST['id']??0);$s=$conn->prepare('DELETE FROM producao_metas WHERE id=? AND fabrica_id=?');$s->bind_param('ii',$id,$fid);$s->execute();if(!$s->affected_rows)send(['status'=>404,'message'=>'Meta não encontrada.']);send(['status'=>200,'message'=>'Meta removida.']);}
+if($type==='excluir_pessoa'){
+ $id=(int)($_POST['id']??0);if($id<1)send(['status'=>400,'message'=>'Pessoa inválida.']);
+ $conn->begin_transaction();
+ try{
+  $person=$conn->prepare('SELECT id FROM producao_pessoas WHERE id=? AND fabrica_id=? FOR UPDATE');$person->bind_param('ii',$id,$fid);$person->execute();
+  if(!$person->get_result()->fetch_assoc()){$conn->rollback();send(['status'=>404,'message'=>'Pessoa não encontrada.']);}
+  $presences=$conn->prepare('DELETE FROM producao_execucao_presencas WHERE pessoa_id=?');$presences->bind_param('i',$id);$presences->execute();
+  $attendance=$conn->prepare('DELETE FROM producao_execucao_pessoas WHERE pessoa_id=?');$attendance->bind_param('i',$id);$attendance->execute();
+  $delete=$conn->prepare('DELETE FROM producao_pessoas WHERE id=? AND fabrica_id=?');$delete->bind_param('ii',$id,$fid);$delete->execute();
+  $conn->commit();send(['status'=>200,'message'=>'Pessoa excluída.']);
+ }catch(Throwable $e){$conn->rollback();error_log('[producao-pessoa-excluir] fabrica='.$fid.' pessoa='.$id.' erro='.$e->getMessage());send(['status'=>500,'message'=>'Não foi possível excluir a pessoa.']);}
+}
 if($type==='alerta_imediato'){
  $titulo=trim($_POST['titulo']??'');$mensagem=trim($_POST['mensagem']??'');$execucao=$_POST['execucao_id']??'todos';$minutos=(int)($_POST['minutos_resposta']??10);
  if($titulo===''||$mensagem===''||strlen($titulo)>480||strlen($mensagem)>2000)send(['status'=>400,'message'=>'Informe um título (até 120 caracteres) e uma mensagem (até 500 caracteres).']);
@@ -38,7 +50,7 @@ if($type==='alerta_imediato'){
  }catch(Throwable $e){try{$conn->rollback();}catch(Throwable $rollbackError){}error_log('[producao-alerta-imediato] fabrica='.$fid.' erro='.$e->getMessage());send(['status'=>500,'message'=>'Não foi possível enviar o alerta imediato.']);}
  send(['status'=>200,'message'=>'Alerta enviado para '.count($runIds).' turno(s) ativo(s).','enviados'=>count($runIds)]);
 }
-if($type==='pessoa'){$id=(int)($_POST['id']??0);$nome=trim($_POST['nome']??'');$ativo=(int)($_POST['ativo']??1);if($nome==='')send(['status'=>400,'message'=>'Informe o nome.']);if($id){$s=$conn->prepare('UPDATE producao_pessoas SET nome=?,ativo=? WHERE id=? AND fabrica_id=?');$s->bind_param('siii',$nome,$ativo,$id,$fid);}else{$s=$conn->prepare('INSERT INTO producao_pessoas (fabrica_id,nome,ativo,criado_em) VALUES (?,?,1,NOW())');$s->bind_param('is',$fid,$nome);}if(!$s->execute())send(['status'=>500,'message'=>'Não foi possível salvar a pessoa.']);send(['status'=>200,'message'=>'Pessoa salva.']);}
+if($type==='pessoa'){$id=(int)($_POST['id']??0);$nome=trim($_POST['nome']??'');$ativo=(int)($_POST['ativo']??1);if($nome===''||mb_strlen($nome)>120)send(['status'=>400,'message'=>'Informe um nome com até 120 caracteres.']);if($id){$s=$conn->prepare('UPDATE producao_pessoas SET nome=?,ativo=? WHERE id=? AND fabrica_id=?');$s->bind_param('siii',$nome,$ativo,$id,$fid);}else{$s=$conn->prepare('INSERT INTO producao_pessoas (fabrica_id,nome,ativo,criado_em) VALUES (?,?,1,NOW())');$s->bind_param('is',$fid,$nome);}if(!$s->execute())send(['status'=>500,'message'=>'Não foi possível salvar a pessoa.']);send(['status'=>200,'message'=>'Pessoa salva.']);}
 if($type==='turno'){$id=(int)($_POST['id']??0);$nome=trim($_POST['nome']??'');$gerente=(int)($_POST['gerente_id']??0);$inicio=$_POST['inicio']??'';$fim=$_POST['fim']??'';$almocoInicio=($_POST['almoco_inicio']??'')?:null;$almocoFim=($_POST['almoco_fim']??'')?:null;$ativo=(int)($_POST['ativo']??1);$pessoas=$_POST['pessoas']??[];
  if($nome===''||!preg_match('/^([01]\d|2[0-3]):[0-5]\d$/',$inicio)||!preg_match('/^([01]\d|2[0-3]):[0-5]\d$/',$fim)||$inicio===$fim||($almocoInicio&&!$almocoFim)||(!$almocoInicio&&$almocoFim))send(['status'=>400,'message'=>'Preencha nome e horários válidos; início e fim do turno devem ser diferentes e almoço exige início e fim.']);
  if($almocoInicio){$toMin=fn($time)=>(int)substr($time,0,2)*60+(int)substr($time,3,2);$s0=$toMin($inicio);$e0=$toMin($fim);if($e0<=$s0)$e0+=1440;$l0=$toMin($almocoInicio);$l1=$toMin($almocoFim);if($l0<=$s0)$l0+=1440;if($l1<=$l0)$l1+=1440;if($l0<$s0||$l1>$e0||$l1<=$l0)send(['status'=>400,'message'=>'O almoço deve iniciar e terminar dentro do horário do turno.']);}

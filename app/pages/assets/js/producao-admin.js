@@ -18,6 +18,27 @@ $(function() {
   $('#lista-pessoas').on('click', '.toggle-pessoa', function() {
     salvarAdmin({ tipo: 'pessoa', id: $(this).data('id'), nome: $(this).data('nome'), ativo: $(this).data('ativo') });
   });
+  $('#lista-pessoas').on('click', '.editar-pessoa', function() {
+    var id = Number($(this).data('id'));
+    var person = (adminProducao.pessoas || []).find(function(item) { return Number(item.id) === id; });
+    if (!person) return;
+    $('#lista-pessoas .pessoa-nome').each(function() { $(this).replaceWith(`<span class="pessoa-nome">${escAdmin($(this).text())}</span>`); });
+    var row = $(this).closest('[data-pessoa-row]');
+    row.find('.pessoa-nome').replaceWith(`<input class="form-control form-control-sm pessoa-nome-edit" aria-label="Nome da pessoa" maxlength="120" value="${escAdmin(person.nome)}">`);
+    row.find('.editar-pessoa').addClass('d-none');
+    row.find('.salvar-pessoa,.cancelar-pessoa').removeClass('d-none');
+    row.find('.pessoa-nome-edit').trigger('focus').trigger('select');
+  });
+  $('#lista-pessoas').on('click', '.cancelar-pessoa', function() { carregarAdmin(); });
+  $('#lista-pessoas').on('click', '.salvar-pessoa', function() {
+    var row = $(this).closest('[data-pessoa-row]');
+    salvarAdmin({ tipo: 'pessoa', id: row.data('pessoa-row'), nome: row.find('.pessoa-nome-edit').val(), ativo: row.find('.toggle-pessoa').data('ativo') });
+  });
+  $('#lista-pessoas').on('click', '.excluir-pessoa', function() {
+    var id = Number($(this).data('id'));
+    var person = (adminProducao.pessoas || []).find(function(item) { return Number(item.id) === id; });
+    if (person && confirm(`Excluir ${person.nome}? Esta ação não pode ser desfeita.`)) salvarAdmin({ tipo: 'excluir_pessoa', id: id });
+  });
   $('#form-turno').on('submit', function(event) {
     event.preventDefault();
     salvarAdmin({
@@ -67,6 +88,7 @@ function salvarAdmin(data) {
     carregarAdmin();
   }).fail(function(xhr) {
     mensagemAdmin(xhr.responseJSON && xhr.responseJSON.message || 'Não foi possível salvar.', false);
+    if (data.tipo === 'excluir_pessoa' && xhr.status !== 409) carregarAdmin();
   });
 }
 function desenharAdmin() {
@@ -75,7 +97,7 @@ function desenharAdmin() {
   }).join('') || '<span class="text-secondary">Nenhuma meta cadastrada.</span>');
   var pessoas = adminProducao.pessoas || [];
   $('#lista-pessoas').html(pessoas.length ? pessoas.map(function(person) {
-    return `<div class="d-flex align-items-center justify-content-between border-bottom py-2"><span>${escAdmin(person.nome)} ${Number(person.ativo) ? '' : '<span class="badge text-bg-secondary">inativa</span>'}</span><button class="btn btn-sm btn-outline-secondary toggle-pessoa" data-id="${person.id}" data-nome="${escAdmin(person.nome)}" data-ativo="${Number(person.ativo) ? 0 : 1}">${Number(person.ativo) ? 'Desativar' : 'Ativar'}</button></div>`;
+    return `<div class="d-flex align-items-center justify-content-between gap-2 border-bottom py-2" data-pessoa-row="${person.id}"><span class="d-flex align-items-center gap-2 flex-grow-1"><span class="pessoa-nome">${escAdmin(person.nome)}</span>${Number(person.ativo) ? '' : '<span class="badge text-bg-secondary">inativa</span>'}</span><div class="d-flex gap-1 flex-shrink-0"><button type="button" class="btn btn-sm btn-outline-primary editar-pessoa" data-id="${person.id}">Editar</button><button type="button" class="btn btn-sm btn-primary salvar-pessoa d-none">Salvar</button><button type="button" class="btn btn-sm btn-outline-secondary cancelar-pessoa d-none">Cancelar</button><button type="button" class="btn btn-sm btn-outline-secondary toggle-pessoa" data-id="${person.id}" data-nome="${escAdmin(person.nome)}" data-ativo="${Number(person.ativo) ? 0 : 1}">${Number(person.ativo) ? 'Desativar' : 'Ativar'}</button><button type="button" class="btn btn-sm btn-outline-danger excluir-pessoa" data-id="${person.id}">Excluir</button></div></div>`;
   }).join('') : '<span class="text-secondary">Nenhuma pessoa cadastrada.</span>');
   $('#turno-gerente').html((adminProducao.gerentes || []).map(function(manager) {
     return `<option value="${manager.id}">${escAdmin(manager.nome)}</option>`;
