@@ -26,14 +26,16 @@ while($occ=$alerts->fetch_assoc()){
  $conn->begin_transaction();
  $lock=$conn->prepare("SELECT estado FROM producao_alerta_ocorrencias WHERE id=? FOR UPDATE");$lock->bind_param('i',$occ['id']);$lock->execute();if(($lock->get_result()->fetch_assoc()['estado']??'')!=='pendente'){$conn->commit();continue;}
  $exec=(int)($occ['execucao_id']??0);$code=$occ['codigo'];$title=$occ['titulo'];
+ $resumoExecucao=null;
  if($exec>0&&$code==='almoco')producaoTransicionarExecucao($conn,$exec,'ativa','pausa','pausa','Início do almoço automático','Aviso sem resposta',true,'auto-almoco:'.$occ['id']);
  if($exec>0&&$code==='fim_almoco')producaoTransicionarExecucao($conn,$exec,'pausa','ativa','retorno','Fim do almoço automático','Aviso sem resposta',true,'auto-retorno:'.$occ['id']);
  if($exec>0&&$code==='fim_turno'){
    $status=$conn->prepare("SELECT status FROM producao_execucoes WHERE id=?");$status->bind_param('i',$exec);$status->execute();$currentStatus=$status->get_result()->fetch_assoc()['status']??null;
-   if(in_array($currentStatus,['ativa','pausa'],true))producaoTransicionarExecucao($conn,$exec,$currentStatus,'encerrada','fim','Fim automático do turno','Aviso sem resposta',true,'auto-fim:'.$occ['id']);
+   if(in_array($currentStatus,['ativa','pausa'],true)&&producaoTransicionarExecucao($conn,$exec,$currentStatus,'encerrada','fim','Fim automático do turno','Aviso sem resposta',true,'auto-fim:'.$occ['id']))$resumoExecucao=$exec;
  }
  if($exec>0&&$code===null)producaoEvento($conn,$exec,'aviso',$title,'Alerta sem resposta',true,'auto-alerta:'.$occ['id']);
  $s=$conn->prepare("UPDATE producao_alerta_ocorrencias SET estado='automatico',respondido_em=NOW(),resposta='automatico' WHERE id=? AND estado='pendente'");$s->bind_param('i',$occ['id']);$s->execute();$conn->commit();
+ if($resumoExecucao!==null)producaoEnviarResumoTurno($conn,$resumoExecucao);
 }
 // Materializa alertas informativos uma vez por dia e execução ativa.
 $custom=$conn->query("SELECT a.*,e.id execucao_id FROM producao_alertas a JOIN producao_execucoes e ON e.fabrica_id=a.fabrica_id AND e.status IN ('ativa','pausa') WHERE a.chave_sistema=0 AND a.habilitado=1 AND a.horario IS NOT NULL");
