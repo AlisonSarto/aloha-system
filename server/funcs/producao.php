@@ -80,6 +80,73 @@ function producaoEvento($conn, int $execucaoId, string $tipo, string $titulo, st
   $auto=$automatico?1:0; $stmt->bind_param('iissssis',$execucaoId,$movimentoId,$tipo,$titulo,$detalhes,$ocorridoEm,$auto,$chave); $stmt->execute();
   $stmt->close();
 }
+function producaoFormatarQuantidade(float $quantidade): string {
+  return rtrim(rtrim(number_format($quantidade, 3, ',', '.'), '0'), ',');
+}
+function producaoWebhookUrlValida(string $url): bool {
+  if ($url === '' || strlen($url) > 2048 || filter_var($url, FILTER_VALIDATE_URL) === false) return false;
+  $partes = parse_url($url);
+  return is_array($partes) && in_array(strtolower($partes['scheme'] ?? ''), ['http', 'https'], true)
+    && empty($partes['user']) && empty($partes['pass']) && empty($partes['fragment']);
+}
+function producaoEnviarWebhook(string $url, string $mensagem): array {
+  if (!producaoWebhookUrlValida($url)) return ['ok' => false, 'status' => 0, 'erro' => 'URL de webhook inválida.'];
+  $payload = json_encode(['mensagem' => $mensagem], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+  $curl = curl_init($url);
+  curl_setopt_array($curl, [
+    CURLOPT_POST => true,
+    CURLOPT_POSTFIELDS => $payload,
+    CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_CONNECTTIMEOUT => 3,
+    CURLOPT_TIMEOUT => 5,
+    CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+    CURLOPT_FOLLOWLOCATION => false
+  ]);
+  $response = curl_exec($curl);
+  $erro = curl_error($curl);
+  $status = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+  curl_close($curl);
+  return ['ok' => $response !== false && $status >= 200 && $status < 300, 'status' => $status, 'erro' => $erro];
+}
+function producaoEnviarResumoTurno(mysqli $conn, int $execucaoId): void {
+  try {
+    $turno = $conn->prepare('SELECT t.nome, e.inicio, f.webhook_producao_url FROM producao_execucoes e JOIN producao_turnos t ON t.id=e.turno_id JOIN fabricas f ON f.id=e.fabrica_id WHERE e.id=?');
+    $turno->bind_param('i', $execucaoId); $turno->execute();
+    $dadosTurno = producaoStmtFetchAssoc($turno);
+    if (!$dadosTurno) throw new RuntimeException('Execução não encontrada para montar o resumo.');
+
+    $pessoas = $conn->prepare('SELECT DISTINCT p.nome FROM producao_execucao_presencas ep JOIN producao_pessoas p ON p.id=ep.pessoa_id WHERE ep.execucao_id=? ORDER BY p.nome');
+    $pessoas->bind_param('i', $execucaoId); $pessoas->execute();
+    $nomes = array_column(producaoStmtFetchAll($pessoas), 'nome');
+
+    $produtos = $conn->prepare("SELECT produto_nome, SUM(quantidade) quantidade FROM estoque_movimentos WHERE execucao_id=? AND operacao='entrada_carrinho' GROUP BY produto_id,produto_nome ORDER BY produto_nome");
+    $produtos->bind_param('i', $execucaoId); $produtos->execute();
+    $itens = producaoStmtFetchAll($produtos);
+    $total = array_sum(array_map(static fn($item) => (float)$item['quantidade'], $itens));
+    $pessoasTrabalharam = count($nomes);
+    $data = new DateTimeImmutable($dadosTurno['inicio'], new DateTimeZone('Etc/GMT+3'));
+    $linhas = [
+      '*Resumo de produção — '.$dadosTurno['nome'].'*',
+      '📅 Data: '.$data->format('d/m/Y'),
+      '👥 Pessoas: '.($nomes ? implode(', ', $nomes) : 'Nenhuma pessoa registrada'),
+      '📦 Produção:'
+    ];
+    foreach ($itens as $item) $linhas[] = '• '.$item['produto_nome'].': '.producaoFormatarQuantidade((float)$item['quantidade']);
+    if (!$itens) $linhas[] = '• Nenhum produto registrado';
+    $linhas[] = '*Total produzido: '.producaoFormatarQuantidade((float)$total).' unidades*';
+    $linhas[] = $total > 0
+      ? '💰 Custo estimado por unidade: R$ '.number_format(($pessoasTrabalharam * 100) / $total, 2, ',', '.')
+      : '💰 Custo estimado por unidade: não calculado (sem produção)';
+
+    $resultado = producaoEnviarWebhook((string) $dadosTurno['webhook_producao_url'], implode("\n", $linhas));
+    if (!$resultado['ok']) {
+      error_log('[producao-resumo] execucao='.$execucaoId.' webhook_status='.$resultado['status'].' erro='.($resultado['erro'] ?: 'resposta HTTP inválida'));
+    }
+  } catch (Throwable $e) {
+    error_log('[producao-resumo] execucao='.$execucaoId.' erro='.$e->getMessage());
+  }
+}
 function producaoJson($data, int $status = 200): never { $data['status']=$status; send($data); }
 function producaoAdmin(): void { fabricaExigirAdmin(); }
 function producaoValidarCor(string $cor): bool { return (bool) preg_match('/^#[0-9a-fA-F]{6}$/', $cor); }

@@ -61,6 +61,7 @@
     }
     if ($admin === true || $gerente) {
       $pages = [ [ 'type' => 'link', 'title' => 'Turnos e alertas', 'icon' => 'clock', 'path' => 'producao-admin' ] ];
+      if ($admin) $pages[] = [ 'type' => 'link', 'title' => 'Notificações via webhook', 'icon' => 'link', 'path' => 'producao-webhook' ];
       if ($admin) $pages[] = [ 'type' => 'link', 'title' => 'Enviar alerta imediato', 'icon' => 'bell', 'path' => 'producao-alerta-imediato' ];
       $navbar[] = [ 'type' => 'collapse', 'title' => 'Produção', 'icon' => 'gears', 'pages' => $pages ];
     }
