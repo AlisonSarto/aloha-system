@@ -28,7 +28,8 @@
       if ($admin) {
         $configuracoes = [
           [ 'type' => 'link', 'title' => 'Fábricas', 'icon' => 'industry', 'path' => 'fabricas' ],
-          [ 'type' => 'link', 'title' => 'Marcas', 'icon' => 'tags', 'path' => 'marcas' ]
+          [ 'type' => 'link', 'title' => 'Marcas', 'icon' => 'tags', 'path' => 'marcas' ],
+          [ 'type' => 'link', 'title' => 'Turnos e alertas', 'icon' => 'clock', 'path' => 'producao-admin' ]
         ];
         if (!empty($_SESSION['fabrica_pendente'])) {
           $configuracoes[] = [ 'type' => 'link', 'title' => 'Selecionar loja', 'icon' => 'store', 'path' => 'fabricas/loja' ];
@@ -55,10 +56,9 @@
 
     if ($admin === true) {
       $navbar[] = [ 'type' => 'collapse', 'title' => 'Relatórios', 'icon' => 'chart-line', 'pages' => [
-        [ 'type' => 'link', 'title' => 'Produção por usuário', 'icon' => 'clipboard-check', 'path' => 'estoque/relatorio' ]
+        [ 'type' => 'link', 'title' => 'Análise de produção', 'icon' => 'clipboard-check', 'path' => 'producao-analise' ]
       ]];
       $navbar[] = [ 'type' => 'collapse', 'title' => 'Produção', 'icon' => 'gears', 'pages' => [
-        [ 'type' => 'link', 'title' => 'Turnos e alertas', 'icon' => 'clock', 'path' => 'producao-admin' ],
         [ 'type' => 'link', 'title' => 'Notificações via webhook', 'icon' => 'link', 'path' => 'producao-webhook' ],
         [ 'type' => 'link', 'title' => 'Enviar alerta imediato', 'icon' => 'bell', 'path' => 'producao-alerta-imediato' ]
       ]];
@@ -80,7 +80,8 @@
     if ($admin === true) {
       $configuracoes = [
         [ 'type' => 'link', 'title' => 'Fábricas', 'icon' => 'industry', 'path' => 'fabricas' ],
-        [ 'type' => 'link', 'title' => 'Marcas', 'icon' => 'tags', 'path' => 'marcas' ]
+        [ 'type' => 'link', 'title' => 'Marcas', 'icon' => 'tags', 'path' => 'marcas' ],
+        [ 'type' => 'link', 'title' => 'Turnos e alertas', 'icon' => 'clock', 'path' => 'producao-admin' ]
       ];
       if (!empty($_SESSION['fabrica_pendente'])) {
         $configuracoes[] = [ 'type' => 'link', 'title' => 'Selecionar loja', 'icon' => 'store', 'path' => 'fabricas/loja' ];

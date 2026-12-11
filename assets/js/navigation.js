@@ -87,8 +87,9 @@ function iframe(url) {
 
   //? Verifica se a url existe no menu
   link = url.replace('/pages/', '/?');
+  var rotaMenu = link.split('?').slice(0, 2).join('?');
   var rotaOperacionalGerente = $('body').hasClass('sb-topbar-only') && /^\/app\/pages\/estoque(?:\/|$)/.test(url);
-  if ($(`a.navigation[href='${link}']`).length == 0 && !rotaOperacionalGerente) {
+  if ($(`a.navigation[href='${rotaMenu}']`).length == 0 && !rotaOperacionalGerente) {
 
     //? Se não existir, clica no primeiro link
     $('a.navigation').first().click();
