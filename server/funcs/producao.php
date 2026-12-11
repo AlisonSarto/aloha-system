@@ -119,6 +119,24 @@ function producaoEvento($conn, int $execucaoId, string $tipo, string $titulo, st
 function producaoFormatarQuantidade(float $quantidade): string {
   return rtrim(rtrim(number_format($quantidade, 3, ',', '.'), '0'), ',');
 }
+function producaoHorasLiquidasTurno(array $turno): float {
+  if (empty($turno['inicio']) || empty($turno['fim'])) return 0.0;
+  $timezone = new DateTimeZone('Etc/GMT+3');
+  $inicio = new DateTimeImmutable($turno['inicio'], $timezone);
+  $fim = new DateTimeImmutable($turno['fim'], $timezone);
+  if ($fim <= $inicio) return 0.0;
+  $segundos = $fim->getTimestamp() - $inicio->getTimestamp();
+  if (!empty($turno['almoco_inicio']) && !empty($turno['almoco_fim'])) {
+    $almocoInicio = $inicio->setTime((int)substr($turno['almoco_inicio'], 0, 2), (int)substr($turno['almoco_inicio'], 3, 2));
+    $almocoFim = $inicio->setTime((int)substr($turno['almoco_fim'], 0, 2), (int)substr($turno['almoco_fim'], 3, 2));
+    if ($almocoInicio < $inicio) $almocoInicio = $almocoInicio->modify('+1 day');
+    if ($almocoFim <= $almocoInicio) $almocoFim = $almocoFim->modify('+1 day');
+    $inicioAlmocoEfetivo = max($inicio->getTimestamp(), $almocoInicio->getTimestamp());
+    $fimAlmocoEfetivo = min($fim->getTimestamp(), $almocoFim->getTimestamp());
+    $segundos -= max(0, $fimAlmocoEfetivo - $inicioAlmocoEfetivo);
+  }
+  return max(0, $segundos / 3600);
+}
 function producaoWebhookUrlValida(string $url): bool {
   if ($url === '' || strlen($url) > 2048 || filter_var($url, FILTER_VALIDATE_URL) === false) return false;
   $partes = parse_url($url);
@@ -147,7 +165,7 @@ function producaoEnviarWebhook(string $url, string $mensagem): array {
 }
 function producaoEnviarResumoTurno(mysqli $conn, int $execucaoId): void {
   try {
-    $turno = $conn->prepare('SELECT t.nome, e.inicio, f.webhook_producao_url FROM producao_execucoes e JOIN producao_turnos t ON t.id=e.turno_id JOIN fabricas f ON f.id=e.fabrica_id WHERE e.id=?');
+    $turno = $conn->prepare('SELECT t.nome, t.almoco_inicio, t.almoco_fim, e.inicio, e.fim, f.webhook_producao_url FROM producao_execucoes e JOIN producao_turnos t ON t.id=e.turno_id JOIN fabricas f ON f.id=e.fabrica_id WHERE e.id=?');
     $turno->bind_param('i', $execucaoId); $turno->execute();
     $dadosTurno = producaoStmtFetchAssoc($turno);
     if (!$dadosTurno) throw new RuntimeException('Execução não encontrada para montar o resumo.');
@@ -162,18 +180,27 @@ function producaoEnviarResumoTurno(mysqli $conn, int $execucaoId): void {
     $total = array_sum(array_map(static fn($item) => (float)$item['quantidade'], $itens));
     $pessoasTrabalharam = count($nomes);
     $data = new DateTimeImmutable($dadosTurno['inicio'], new DateTimeZone('Etc/GMT+3'));
+    $horasLiquidas = producaoHorasLiquidasTurno($dadosTurno);
+    $mediaProducao = $horasLiquidas > 0 ? $total / $horasLiquidas : null;
     $linhas = [
-      '*Resumo de produção — '.$dadosTurno['nome'].'*',
-      '📅 Data: '.$data->format('d/m/Y'),
-      '👥 Pessoas: '.($nomes ? implode(', ', $nomes) : 'Nenhuma pessoa registrada'),
-      '📦 Produção:'
+      '📅 '.$data->format('d/m/Y').' — '.(function_exists('mb_strtoupper') ? mb_strtoupper($dadosTurno['nome'], 'UTF-8') : strtoupper($dadosTurno['nome'])),
+      '',
+      '📦 Produção total: '.producaoFormatarQuantidade((float)$total),
+      '⚡ Média de produção: '.($mediaProducao === null ? 'não calculada' : number_format($mediaProducao, 1, ',', '.').' pct/h'),
+      '👥 Colaboradores: '.$pessoasTrabalharam.' '.($pessoasTrabalharam === 1 ? 'pessoa' : 'pessoas'),
+      '',
+      'Produção por produto'
     ];
-    foreach ($itens as $item) $linhas[] = '• '.$item['produto_nome'].': '.producaoFormatarQuantidade((float)$item['quantidade']);
+    foreach ($itens as $item) $linhas[] = '• '.$item['produto_nome'].': '.producaoFormatarQuantidade((float)$item['quantidade']).' un';
     if (!$itens) $linhas[] = '• Nenhum produto registrado';
-    $linhas[] = '*Total produzido: '.producaoFormatarQuantidade((float)$total).' unidades*';
+    $linhas[] = '';
+    $linhas[] = 'Equipe do turno';
+    $linhas[] = $nomes ? implode(', ', $nomes).'.' : 'Nenhuma pessoa registrada.';
+    $linhas[] = '';
+    $linhas[] = '💰 Custo de produção';
     $linhas[] = $total > 0
-      ? '💰 Custo estimado por unidade: R$ '.number_format(($pessoasTrabalharam * 100) / $total, 2, ',', '.')
-      : '💰 Custo estimado por unidade: não calculado (sem produção)';
+      ? '• Custo por pacote: R$ '.number_format(($pessoasTrabalharam * 100) / $total, 2, ',', '.')
+      : '• Custo por pacote: não calculado (sem produção)';
 
     $resultado = producaoEnviarWebhook((string) $dadosTurno['webhook_producao_url'], implode("\n", $linhas));
     if (!$resultado['ok']) {
