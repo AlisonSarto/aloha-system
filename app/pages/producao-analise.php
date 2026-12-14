@@ -33,6 +33,7 @@ $execucaoId = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT, ['options' =>
       <div class="col-12 col-md-6 col-xl-3"><article class="card metric-card h-100"><div class="card-body"><div class="small text-secondary">Ritmo médio por hora</div><div class="h3 mb-0" id="ritmo-hora">0</div></div></article></div>
       <div class="col-12 col-md-6 col-xl-3"><article class="card metric-card h-100"><div class="card-body"><div class="small text-secondary">Insumos usados</div><div id="total-insumos" class="mt-1"></div></div></article></div>
     </div>
+    <section class="card mb-4"><div class="card-header"><h2 class="h5 mb-0">Confirmações de presença</h2></div><div class="card-body" id="lista-presencas"></div></section>
     <section class="card mb-4"><div class="card-header"><h2 class="h5 mb-0">Pacotes por produto</h2></div><div class="card-body" id="lista-produtos"></div></section>
     <section class="card"><div class="card-header"><h2 class="h5 mb-0">Eventos da execução</h2></div><div class="card-body" id="lista-eventos"></div></section>
   </div>
@@ -44,6 +45,6 @@ $execucaoId = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT, ['options' =>
 </main>
 <script src="/libs/jquery/jquery.js"></script>
 <script src="/libs/font-aweresome/font-aweresome.js"></script>
-<script src="./assets/js/producao-analise.js?v=20261211-1"></script>
+<script src="./assets/js/producao-analise.js?v=20261214-1"></script>
 </body>
 </html>

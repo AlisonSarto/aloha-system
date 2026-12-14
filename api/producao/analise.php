@@ -69,6 +69,12 @@ $stmt = $conn->prepare('SELECT DISTINCT p.id,p.nome FROM producao_pessoas p WHER
 ) ORDER BY p.nome');
 $stmt->bind_param('ii', $id, $id); $stmt->execute();
 $equipe = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+$stmt = $conn->prepare('SELECT pr.id,pr.pessoa_id,p.nome,pr.inicio,pr.fim,pr.caminho_foto FROM producao_execucao_presencas pr JOIN producao_pessoas p ON p.id=pr.pessoa_id WHERE pr.execucao_id=? ORDER BY pr.inicio,pr.id');
+$stmt->bind_param('i', $id); $stmt->execute();
+$presencas = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+foreach ($presencas as &$presenca) { $presenca['foto_url'] = $presenca['caminho_foto'] ? '/api/producao/foto-presenca.php?id='.(int)$presenca['id'] : null; unset($presenca['caminho_foto']); }
+unset($presenca);
+
 $stmt = $conn->prepare("SELECT produto_id,produto_nome,SUM(quantidade) quantidade FROM estoque_movimentos WHERE execucao_id=? AND operacao='entrada_carrinho' GROUP BY produto_id,produto_nome ORDER BY produto_nome");
 $stmt->bind_param('i', $id); $stmt->execute();
 $produtos = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
@@ -115,7 +121,7 @@ foreach ($eventos as &$evento) {
 }
 unset($evento);
 
-send(['status' => 200, 'fabrica_nome' => $fabrica['nome'], 'execucao' => $execucao, 'equipe' => $equipe,
+send(['status' => 200, 'fabrica_nome' => $fabrica['nome'], 'execucao' => $execucao, 'equipe' => $equipe, 'presencas' => $presencas,
   'equipe_total' => $contagemEquipe, 'pacotes_total' => $totalPacotes, 'produtos' => $produtos,
   'meta_pacotes_hora' => $metaHora, 'ritmo_pacotes_hora' => $ritmo, 'insumos' => $insumos, 'eventos' => $eventos]);
 ?>
