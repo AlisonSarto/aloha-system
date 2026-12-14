@@ -35,6 +35,7 @@
     $('#turno-status').addClass(status[1]).text(status[0]);
     $('#turno-horarios').text(`Início: ${run.inicio_formatado}${run.fim_formatado ? ' · Fim: ' + run.fim_formatado : ' · Em andamento'}`);
     $('#turno-equipe').text(data.equipe.length ? data.equipe.map(function (p) { return p.nome; }).join(' · ') : 'Equipe não informada');
+    $('#lista-presencas').html((data.presencas||[]).length ? data.presencas.map(function (presence) { return `<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 border-bottom py-2"><span><strong>${esc(presence.nome)}</strong> · ${presence.inicio ? esc(presence.inicio) : 'Confirmada durante a pausa'}${presence.fim ? ' – ' + esc(presence.fim) : ' · presente'}</span>${presence.foto_url ? `<a href="${esc(presence.foto_url)}" target="_blank" rel="noopener">Ver foto da confirmação</a>` : '<span class="small text-secondary">Sem foto registrada</span>'}</div>`; }).join('') : '<p class="text-secondary mb-0">Nenhuma presença registrada.</p>');
     $('#total-pacotes').text(quantidade(data.pacotes_total));
     $('#meta-hora').text(data.meta_pacotes_hora === null ? 'Não configurada' : quantidade(data.meta_pacotes_hora) + ' pacotes');
     $('#ritmo-hora').text(quantidade(data.ritmo_pacotes_hora) + ' pacotes');

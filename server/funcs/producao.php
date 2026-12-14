@@ -68,19 +68,24 @@ function producaoAlinharRegistroEtapa(array $execucao, string $registrado): stri
   return $melhor;
 }
 function producaoAbrirPresencasAtivas($conn, int $execucaoId, string $inicio): void {
-  $open=$conn->prepare('SELECT pessoa_id FROM producao_execucao_presencas WHERE execucao_id=? AND fim IS NULL');
+  $open=$conn->prepare('SELECT pessoa_id,inicio FROM producao_execucao_presencas WHERE execucao_id=? AND fim IS NULL');
   $open->bind_param('i',$execucaoId); $open->execute();
-  $alreadyOpen=array_fill_keys(array_map('intval',array_column(producaoStmtFetchAll($open),'pessoa_id')),true);
+  $alreadyOpen=[];
+  foreach(producaoStmtFetchAll($open) as $row)$alreadyOpen[(int)$row['pessoa_id']]=$row['inicio'];
   $people=$conn->prepare('SELECT pessoa_id FROM producao_execucao_pessoas WHERE execucao_id=? AND presente=1');
   $people->bind_param('i',$execucaoId); $people->execute();
   $peopleRows=producaoStmtFetchAll($people);
+  $resume=$conn->prepare('UPDATE producao_execucao_presencas SET inicio=? WHERE execucao_id=? AND pessoa_id=? AND inicio IS NULL AND fim IS NULL');
   $insert=$conn->prepare('INSERT INTO producao_execucao_presencas (execucao_id,pessoa_id,inicio,fim) VALUES (?,?,?,NULL)');
   foreach ($peopleRows as $person) {
     $pessoaId=(int)$person['pessoa_id'];
-    if (isset($alreadyOpen[$pessoaId])) continue;
+    if (array_key_exists($pessoaId,$alreadyOpen)) {
+      if ($alreadyOpen[$pessoaId]===null) { $resume->bind_param('sii',$inicio,$execucaoId,$pessoaId); $resume->execute(); }
+      continue;
+    }
     $insert->bind_param('iis',$execucaoId,$pessoaId,$inicio); $insert->execute();
   }
-  $insert->close();
+  $resume->close(); $insert->close();
 }
 function producaoFecharPresencas($conn, int $execucaoId, string $fim, ?int $pessoaId = null): void {
   if ($pessoaId === null) {
