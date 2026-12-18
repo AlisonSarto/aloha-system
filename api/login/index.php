@@ -1,6 +1,7 @@
 <?php
 
 	include $_SERVER['DOCUMENT_ROOT'].'/server/db/connect.php';
+	include_once $_SERVER['DOCUMENT_ROOT'].'/server/funcs/session.php';
 
 	if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
@@ -22,9 +23,7 @@
 					continue;
 				}
 
-				$expireTime = 604800;
-				session_set_cookie_params($expireTime);
-				session_start();
+				session_regenerate_id(true);
 				session_unset();
 
 				$_SESSION['id'] = $db['id'];
