@@ -35,6 +35,10 @@ if($_SERVER['REQUEST_METHOD']==='GET'){
 if($_SERVER['REQUEST_METHOD']!=='POST')send(['status'=>405,'message'=>'Método não aceitado']);
 $tipo=$_POST['tipo']??'';$id=(int)($_POST['id']??0);
 if(!$admin && $tipo!=='concluir') send(['status'=>403,'message'=>'Apenas administradores podem alterar objetivos']);
+if(!$admin && $tipo==='concluir'){
+  $q=$conn->prepare('SELECT meta_pacotes FROM producao_objetivos WHERE id=? AND fabrica_id=? AND status=\'ativo\'');$q->bind_param('ii',$id,$fabricaId);$q->execute();$goal=$q->get_result()->fetch_assoc();
+  if(!$goal||$goal['meta_pacotes']===null)send(['status'=>403,'message'=>'Objetivos sem meta permanecem ativos até uma ação administrativa']);
+}
 if($tipo==='criar'||$tipo==='editar'){
   $mid=(int)($_POST['marca_id']??0);$pid=trim((string)($_POST['produto_id']??''));$metaTxt=trim(str_replace(',','.',(string)($_POST['meta_pacotes']??'')));$initialTxt=trim(str_replace(',','.',(string)($_POST['inicial']??'0')));
   if($mid<1||$pid===''||($metaTxt!==''&&(!is_numeric($metaTxt)||(float)$metaTxt<=0))||!is_numeric($initialTxt)||(float)$initialTxt<0||round((float)$initialTxt,3)!=(float)$initialTxt)send(['status'=>400,'message'=>'Informe produto, meta maior que zero ou deixe a meta vazia, e progresso inicial válido']);
