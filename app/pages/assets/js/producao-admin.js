@@ -7,10 +7,16 @@ $(function() {
       return `<option value="${f.id}">${escAdmin(f.nome)}</option>`;
     }).join('')).val(data.fabrica_id);
     $('#admin-fabrica').on('change', function() {
-      $.post('/api/fabricas/context', { fabrica_id: this.value }).done(carregarAdmin);
+      $.post('/api/fabricas/context', { fabrica_id: this.value }).done(function(){carregarAdmin();carregarObjetivosAdmin();});
     });
     carregarAdmin();
+    carregarObjetivosAdmin();
   });
+  $('#form-objetivo').on('submit', function(event) { event.preventDefault(); salvarObjetivoAdmin(); });
+  $('#objetivo-marca').on('change', carregarProdutosObjetivo);
+  $('#lista-objetivos-admin').on('click', '.editar-objetivo', function() { editarObjetivoAdmin(Number($(this).data('id'))); });
+  $('#lista-objetivos-admin').on('click', '.cancelar-objetivo', function() { acaoObjetivoAdmin('cancelar', Number($(this).data('id'))); });
+  $('#lista-objetivos-admin').on('click', '.ajustar-objetivo', function() { ajustarObjetivoAdmin(Number($(this).data('id'))); });
   $('#form-pessoa').on('submit', function(event) {
     event.preventDefault();
     salvarAdmin({ tipo: 'pessoa', nome: $('#pessoa-nome').val() });
@@ -80,6 +86,21 @@ function escAdmin(value) { return $('<span>').text(value == null ? '' : String(v
 function mensagemAdmin(text, ok) {
   $('#admin-msg').removeClass('d-none alert-success alert-danger').addClass(ok ? 'alert-success' : 'alert-danger').text(text);
 }
+function carregarObjetivosAdmin() {
+  $.getJSON('/api/fabricas/marcas/view.php', {fabrica_id: $('#admin-fabrica').val()}).done(function(d) {
+    $('#objetivo-marca').html((d.marcas||[]).map(function(m){return `<option value="${m.id}">${escAdmin(m.nome)}</option>`;}).join(''));
+    carregarProdutosObjetivo();
+  });
+  $.getJSON('/api/producao/objetivos.php').done(function(d) {
+    adminObjetivos=d.objetivos||[];
+    $('#lista-objetivos-admin').html((d.objetivos||[]).map(function(o){var state={ativo:'Ativo',concluido:'Concluído',incompleto:'Incompleto',cancelado:'Cancelado',substituido:'Substituído'}[o.status]||o.status;var progress=`${Number(o.produzido).toLocaleString('pt-BR')} pacotes${o.meta_pacotes===null?'':` / ${Number(o.meta_pacotes).toLocaleString('pt-BR')}`}`;var sources=`Carrinhos: ${Number(o.carrinhos).toLocaleString('pt-BR')} · Ajustes manuais: ${Number(o.ajustes_total)>0?'+':''}${Number(o.ajustes_total).toLocaleString('pt-BR')}`;var adjustments=(o.ajustes||[]).map(function(a){return `<div class="small text-secondary">Ajuste ${Number(a.quantidade)>0?'+':''}${Number(a.quantidade).toLocaleString('pt-BR')} · ${escAdmin(a.motivo)} · ${escAdmin(a.autor)} · ${escAdmin(a.criado_em)}</div>`;}).join('');return `<article class="border rounded p-3 mb-2"><div class="d-flex justify-content-between gap-2"><div><strong>${escAdmin(o.marca_nome)} · ${escAdmin(o.produto_nome)}</strong> <span class="badge text-bg-${o.status==='ativo'?'success':'secondary'}">${state}</span><div>${progress}</div><div class="small text-secondary">${sources}</div>${adjustments}</div>${o.status==='ativo'?`<div class="d-flex flex-wrap gap-1"><button class="btn btn-sm btn-outline-primary editar-objetivo" data-id="${o.id}">Editar</button><button class="btn btn-sm btn-outline-warning ajustar-objetivo" data-id="${o.id}">Ajustar</button><button class="btn btn-sm btn-outline-danger cancelar-objetivo" data-id="${o.id}">Cancelar</button></div>`:''}</div></article>`;}).join('')||'<span class="text-secondary">Nenhum objetivo cadastrado.</span>');});
+}
+function carregarProdutosObjetivo(callback) { var marca=$('#objetivo-marca').val(); if(!marca)return; $.getJSON('/api/fabricas/produtos.php',{marca_id:marca,categoria:'pacotes'}).done(function(d){$('#objetivo-produto').html((d.produtos||[]).map(function(p){return `<option value="${escAdmin(p.id)}">${escAdmin(p.nome)}</option>`;}).join(''));if(callback)callback();}); }
+function salvarObjetivoAdmin() { var data={tipo:$('#objetivo-id').val()?'editar':'criar',id:$('#objetivo-id').val(),marca_id:$('#objetivo-marca').val(),produto_id:$('#objetivo-produto').val(),meta_pacotes:$('#objetivo-meta').val(),inicial:$('#objetivo-inicial').val()};$.post('/api/producao/objetivos.php',data).done(function(r){$('#objetivo-msg').text(r.message).removeClass('text-danger').addClass('text-success');$('#form-objetivo')[0].reset();$('#objetivo-id').val('');$('#objetivo-salvar').text('Criar objetivo');carregarObjetivosAdmin();}).fail(function(x){$('#objetivo-msg').text(x.responseJSON?.message||'Não foi possível salvar objetivo.').removeClass('text-success').addClass('text-danger');});}
+function acaoObjetivoAdmin(tipo,id,extra) { $.post('/api/producao/objetivos.php',Object.assign({tipo:tipo,id:id},extra||{})).done(function(r){$('#objetivo-msg').text(r.message).removeClass('text-danger').addClass('text-success');carregarObjetivosAdmin();}).fail(function(x){$('#objetivo-msg').text(x.responseJSON?.message||'Não foi possível alterar objetivo.').removeClass('text-success').addClass('text-danger');});}
+function editarObjetivoAdmin(id) { var o=(adminObjetivos||[]).find(function(x){return Number(x.id)===id;}); if(!o){$.getJSON('/api/producao/objetivos.php').done(function(d){adminObjetivos=d.objetivos||[];editarObjetivoAdmin(id);});return;}$('#objetivo-id').val(o.id);$('#objetivo-marca').val(o.marca_id);carregarProdutosObjetivo(function(){$('#objetivo-produto').val(o.produto_id);});$('#objetivo-meta').val(o.meta_pacotes||'');$('#objetivo-inicial').val('0');$('#objetivo-salvar').text('Salvar alterações');$('#form-objetivo')[0].scrollIntoView({behavior:'smooth'});}
+function ajustarObjetivoAdmin(id) { var qtd=prompt('Quantidade do ajuste (positivo ou negativo):');if(qtd===null)return;var motivo=prompt('Motivo obrigatório do ajuste:');if(motivo)acaoObjetivoAdmin('ajuste',id,{quantidade:qtd,motivo:motivo});}
+var adminObjetivos=[];
 function carregarAdmin() {
   $.getJSON('/api/producao/admin.php').done(function(data) { adminProducao = data; desenharAdmin(); }).fail(function(xhr) {
     mensagemAdmin(xhr.responseJSON && xhr.responseJSON.message || 'Não foi possível carregar configurações.', false);
@@ -94,6 +115,7 @@ function salvarAdmin(data) {
     if (data.tipo === 'novo_alerta') $('#form-alerta-novo')[0].reset();
     if (data.tipo === 'meta') $('#form-meta')[0].reset();
     carregarAdmin();
+    carregarObjetivosAdmin();
   }).fail(function(xhr) {
     mensagemAdmin(xhr.responseJSON && xhr.responseJSON.message || 'Não foi possível salvar.', false);
     if (data.tipo === 'excluir_pessoa' && xhr.status !== 409) carregarAdmin();
