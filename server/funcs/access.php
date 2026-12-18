@@ -3,9 +3,7 @@
   include $_SERVER['DOCUMENT_ROOT'].'/server/db/connect.php';
   include_once $_SERVER['DOCUMENT_ROOT'].'/server/funcs/fabricas.php';
 
-  $expireTime = 604800;
-  session_set_cookie_params($expireTime);
-  session_start();
+  include_once $_SERVER['DOCUMENT_ROOT'].'/server/funcs/session.php';
 
   function err401() {
     header('Content-Type: application/json; charset=utf-8');

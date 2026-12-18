@@ -9,9 +9,7 @@
     exit;
   }
 
-  $expireTime = 604800;
-  session_set_cookie_params($expireTime);
-  session_start();
+  include_once $_SERVER['DOCUMENT_ROOT'].'/server/funcs/session.php';
 
   if (empty($_SESSION)) {
     send([
