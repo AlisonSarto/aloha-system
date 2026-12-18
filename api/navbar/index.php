@@ -29,7 +29,10 @@
         $configuracoes = [
           [ 'type' => 'link', 'title' => 'Fábricas', 'icon' => 'industry', 'path' => 'fabricas' ],
           [ 'type' => 'link', 'title' => 'Marcas', 'icon' => 'tags', 'path' => 'marcas' ],
-          [ 'type' => 'link', 'title' => 'Turnos e alertas', 'icon' => 'clock', 'path' => 'producao-admin' ]
+          [ 'type' => 'link', 'title' => 'Turnos', 'icon' => 'clock', 'path' => 'producao-turnos' ],
+          [ 'type' => 'link', 'title' => 'Metas por equipe', 'icon' => 'users', 'path' => 'producao-metas' ],
+          [ 'type' => 'link', 'title' => 'Objetivos compartilhados', 'icon' => 'bullseye', 'path' => 'producao-objetivos' ],
+          [ 'type' => 'link', 'title' => 'Avisos e alertas', 'icon' => 'bell', 'path' => 'producao-alertas' ]
         ];
         if (!empty($_SESSION['fabrica_pendente'])) {
           $configuracoes[] = [ 'type' => 'link', 'title' => 'Selecionar loja', 'icon' => 'store', 'path' => 'fabricas/loja' ];
@@ -81,7 +84,10 @@
       $configuracoes = [
         [ 'type' => 'link', 'title' => 'Fábricas', 'icon' => 'industry', 'path' => 'fabricas' ],
         [ 'type' => 'link', 'title' => 'Marcas', 'icon' => 'tags', 'path' => 'marcas' ],
-        [ 'type' => 'link', 'title' => 'Turnos e alertas', 'icon' => 'clock', 'path' => 'producao-admin' ]
+        [ 'type' => 'link', 'title' => 'Turnos', 'icon' => 'clock', 'path' => 'producao-turnos' ],
+        [ 'type' => 'link', 'title' => 'Metas por equipe', 'icon' => 'users', 'path' => 'producao-metas' ],
+        [ 'type' => 'link', 'title' => 'Objetivos compartilhados', 'icon' => 'bullseye', 'path' => 'producao-objetivos' ],
+        [ 'type' => 'link', 'title' => 'Avisos e alertas', 'icon' => 'bell', 'path' => 'producao-alertas' ]
       ];
       if (!empty($_SESSION['fabrica_pendente'])) {
         $configuracoes[] = [ 'type' => 'link', 'title' => 'Selecionar loja', 'icon' => 'store', 'path' => 'fabricas/loja' ];
