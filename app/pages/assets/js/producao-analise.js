@@ -7,7 +7,7 @@
   var tipos = {
     inicio: ['Início do turno', '#0d6efd'], producao: ['Produção', '#198754'], materia_prima: ['Matéria-prima', '#fd7e14'],
     validade: ['Validade', '#ffc107'], pausa: ['Pausa', '#6f42c1'], retorno: ['Retorno', '#0dcaf0'],
-    equipe: ['Equipe', '#d63384'], fim: ['Fim do turno', '#495057'], aviso: ['Aviso', '#dc3545']
+    equipe: ['Equipe', '#6f42c1'], fim: ['Fim do turno', '#495057'], aviso: ['Aviso', '#dc3545']
   };
   function tipoEvento(type) { return tipos[type] || ['Outro evento', '#0d6efd']; }
   function abrirFoto(url, titulo) {
