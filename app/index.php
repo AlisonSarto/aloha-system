@@ -3,6 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#04aa6d">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="apple-touch-icon" href="/assets/imgs/pwa/icon-192.png">
+  <link rel="icon" href="/favicon.ico">
   <title>Aloha System</title>
   <link rel="stylesheet" href="/libs/bootstrap/bootstrap.css">
   <link rel="stylesheet" href="/assets/css/design-system.css?v=20261219-4">
@@ -49,5 +55,14 @@
   <script src="/libs/font-aweresome/font-aweresome.js"></script>
   <script src="/libs/jquery/jquery.js"></script>
   <script src="/assets/js/navbar.js?v=20261219-4"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('/service-worker.js', { updateViaCache: 'none' }).catch(function (error) {
+          console.warn('Não foi possível registrar o service worker.', error);
+        });
+      });
+    }
+  </script>
 </body>
 </html>
