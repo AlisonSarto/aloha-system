@@ -6,6 +6,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Notificações via webhook - Aloha System</title>
   <link rel="stylesheet" href="/libs/bootstrap/bootstrap.css">
+  <link rel="stylesheet" href="/assets/css/design-system.css?v=20261219-1">
 </head>
 <body>
   <main class="container-fluid px-3 px-lg-4 py-4">

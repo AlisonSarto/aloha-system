@@ -9,6 +9,7 @@
   <style>
     body{background:#f4f6f8}.alerta-hero{background:linear-gradient(135deg,#fff4e5,#fff);border-left:6px solid #fd7e14}.destino-lista{max-height:360px;overflow:auto}
   </style>
+  <link rel="stylesheet" href="/assets/css/design-system.css?v=20261219-1">
 </head>
 <body>
   <main class="container-fluid px-3 px-lg-4 py-4">

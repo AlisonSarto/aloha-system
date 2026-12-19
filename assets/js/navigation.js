@@ -88,6 +88,11 @@ function iframe(url) {
   //? Verifica se a url existe no menu
   link = url.replace('/pages/', '/?');
   var rotaMenu = link.split('?').slice(0, 2).join('?');
+  if (url === '/app/pages/producao-admin') {
+    // Keep the old entry route useful by taking administrators to its successor.
+    url = '/app/pages/producao-turnos';
+    rotaMenu = '/app/?producao-turnos';
+  }
   var rotaOperacionalGerente = $('body').hasClass('sb-topbar-only') && /^\/app\/pages\/estoque(?:\/|$)/.test(url);
   if ($(`a.navigation[href='${rotaMenu}']`).length == 0 && !rotaOperacionalGerente) {
 
@@ -95,6 +100,14 @@ function iframe(url) {
     $('a.navigation').first().click();
 
     return;
+  }
+
+  // Keep the current section visible in the reorganized admin navigation.
+  $('a.navigation').removeClass('active').removeAttr('aria-current');
+  var activeLink = $(`a.navigation[href='${rotaMenu}']`).addClass('active').attr('aria-current', 'page');
+  var activeGroup = activeLink.closest('.collapse');
+  if (activeGroup.length) {
+    activeGroup.addClass('show').prev('[data-bs-toggle="collapse"]').removeClass('collapsed').attr('aria-expanded', 'true');
   }
 
   var pagina = url.replace('/app/pages/', '').replace(/\/$/, '');
@@ -125,6 +138,9 @@ function iframe(url) {
 
     var title = $('iframe').contents().find('title').text();
     $('title').text(title);
+    if ($('body').hasClass('sb-topbar-only') && typeof installOperatorToolbar === 'function') {
+      installOperatorToolbar();
+    }
 
   });
 

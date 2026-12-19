@@ -11,6 +11,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Saída de concentrado - Aloha System</title>
   <link rel="stylesheet" href="/libs/bootstrap/bootstrap.css">
+  <link rel="stylesheet" href="/assets/css/design-system.css?v=20261219-1">
 </head>
 <body>
   <main class="container-fluid px-4 pb-5">

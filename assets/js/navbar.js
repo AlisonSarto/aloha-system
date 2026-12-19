@@ -77,6 +77,8 @@ $(document).ready(function () {
 
   main = $('main').html();
 
+  if (!menuHabilitado) navbar = '';
+
   page = `
 
     ${navbar}
@@ -116,6 +118,7 @@ $(document).ready(function () {
     url: '/api/login/profile',
     type: 'GET',
     success: function (data) {
+      window.alohaProfile = data.profile;
       $('.user-name').html(data.profile.nome);
     },
     error: function (data) {
@@ -164,6 +167,47 @@ $(document).ready(function () {
 
 });
 
+function installOperatorToolbar() {
+  var frame = $('iframe')[0];
+  var frameBody = frame && frame.contentDocument && frame.contentDocument.body;
+  if (!frameBody || frameBody.querySelector('.aloha-operator-tools')) return;
+
+  frameBody.insertAdjacentHTML('afterbegin', `
+    <div class="aloha-operator-tools" role="region" aria-label="Controles do gerente">
+      <span class="aloha-operator-name"></span>
+      <div id="fabrica-contexto" class="aloha-operator-factory"></div>
+      <button type="button" class="btn btn-light btn-sm" id="manager-fullscreen" aria-label="Ativar tela cheia"><i class="fas fa-expand" aria-hidden="true"></i></button>
+      <a class="btn btn-light btn-sm" href="/logout" target="_top" aria-label="Sair"><i class="fas fa-right-from-bracket" aria-hidden="true"></i></a>
+    </div>
+  `);
+
+  if (window.alohaProfile) {
+    $(frame.contentDocument).find('.aloha-operator-name').text(window.alohaProfile.nome || 'Gerente');
+  } else {
+    $.ajax({
+      url: '/api/login/profile',
+      type: 'GET',
+      success: function(data) {
+        window.alohaProfile = data.profile;
+        $(frame.contentDocument).find('.aloha-operator-name').text(data.profile.nome || 'Gerente');
+      }
+    });
+  }
+
+  $(frame.contentDocument).on('click', '#manager-fullscreen', function() {
+    var root = window.parent.document.documentElement;
+    if (!window.parent.document.fullscreenElement) {
+      root.requestFullscreen();
+    } else {
+      window.parent.document.exitFullscreen();
+    }
+  });
+  $(frame.contentDocument).on('change', '#contexto-fabrica', function() {
+    carregarContextoFabrica($(this).val());
+  });
+  carregarContextoFabrica();
+}
+
 function carregarContextoFabrica(fabricaId) {
   var dados = {};
   if (fabricaId) dados.fabrica_id = fabricaId;
@@ -191,7 +235,10 @@ function carregarContextoFabrica(fabricaId) {
       html += `
         </select>
       `;
-      $('#fabrica-contexto').html(html);
+      var context = $('.sb-topnav').length
+        ? $('#fabrica-contexto')
+        : $('iframe').contents().find('#fabrica-contexto');
+      context.html(html);
     }
   });
 }
