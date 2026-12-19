@@ -96,7 +96,9 @@
         ['id' => '910001', 'nome' => 'Bobina fictícia · Transparente', 'estoque' => 50000],
       ],
       'teste-concentrados' => [
-        ['id' => '920001', 'nome' => 'Concentrado fictício · Base', 'estoque' => 25000],
+        ['id' => '920001', 'nome' => 'Concentrado fictício · Morango', 'estoque' => 25000],
+        ['id' => '920002', 'nome' => 'Concentrado fictício · Chocolate', 'estoque' => 25000],
+        ['id' => '920003', 'nome' => 'Concentrado fictício · Baunilha', 'estoque' => 25000],
       ],
     ];
     if ($rota === 'lojas') return ['ok' => true, 'data' => [

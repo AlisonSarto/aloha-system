@@ -27,6 +27,31 @@
     return $categorias[$operacao] ?? null;
   }
 
+  function estoqueTextoNormalizar(string $nome): string {
+    $texto = iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $nome) ?: $nome;
+    $texto = strtolower($texto);
+    return trim(preg_replace('/[^a-z0-9]+/', ' ', $texto));
+  }
+
+  function estoqueSaborNormalizar(string $nome, string $marcaNome = ''): string {
+    $texto = estoqueTextoNormalizar($nome);
+    $marca = estoqueTextoNormalizar($marcaNome);
+    $ignoradas = array_merge(preg_split('/\s+/', trim($marca)), [
+      'pacote', 'pacotes', 'concentrado', 'concentrados', 'sabor', 'grama', 'gramas', 'gram', 'grams',
+      'kg', 'kgs', 'g', 'ml', 'l', 'un', 'unidade', 'unidades', 'cx', 'caixa', 'caixas', 'pct',
+      'de', 'da', 'do', 'das', 'dos', 'ficticio', 'ficticia'
+    ]);
+    $ignoradas = array_filter($ignoradas, fn($palavra) => $palavra !== '');
+    $tokens = array_values(array_filter(explode(' ', trim($texto)), function($palavra) use ($ignoradas) {
+      return $palavra !== ''
+        && !in_array($palavra, $ignoradas, true)
+        && !ctype_digit($palavra)
+        && !preg_match('/^\d+(?:\.\d+)?(?:kg|kgs|g|gr|gramas?|ml|l|un|unidades?|cx|pct)$/', $palavra);
+    }));
+    sort($tokens);
+    return implode(' ', $tokens);
+  }
+
   function estoqueGrupoMarca($marca, $categoria) {
     $grupos = [
       'pacotes' => 'grupo_pacotes_id',
