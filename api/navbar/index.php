@@ -70,6 +70,8 @@
     //? Admin
     if ($admin === true) {
 
+      $navbar[] = [ 'type' => 'link', 'title' => 'Visão geral', 'icon' => 'gauge-high', 'path' => 'dashboard' ];
+
       array_push($navbar,
         [ 'type' => 'collapse', 'title' => 'Usuários', 'icon' => 'user', 'pages' => [
           [ 'type' => 'link', 'title' => 'Usuários', 'icon' => 'user', 'path' => 'usuarios' ],

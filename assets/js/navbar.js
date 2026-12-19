@@ -54,7 +54,7 @@ $(document).ready(function () {
   `;
 
   $.ajax({
-    url: '/api/navbar/?v=20261203-1',
+    url: '/api/navbar/?v=20261219-1',
     type: 'GET',
     cache: false,
     async: false,
@@ -345,6 +345,7 @@ function organizarNavegacaoAdmin(items) {
 
   return [
     { type: 'header', title: 'ACOMPANHAMENTO' },
+    paginas.dashboard,
     paginas['producao-analise'],
     paginas['producao-alerta-imediato'],
     { type: 'header', title: 'PRODUÇÃO' },
