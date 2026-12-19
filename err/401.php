@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Não autorizado</title>
   <link href="/libs/bootstrap/bootstrap.css" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/design-system.css?v=20261219-3">
 </head>
 <body>
 

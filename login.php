@@ -6,6 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Login - Aloha System</title>
   <link href="/libs/bootstrap/bootstrap.css" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/design-system.css?v=20261219-3">
 </head>
 <body class="text-center d-flex justify-content-center align-items-center" style="background:#1d2a35;height:100vh">
 

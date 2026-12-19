@@ -15,7 +15,7 @@ $(document).ready(function () {
 
       __MENU_TOGGLE__
 
-      <div class="d-none d-md-inline-block - ms-auto"></div>
+      <div class="aloha-shell-factory ms-auto me-3" id="fabrica-contexto" aria-label="Fábrica ativa"></div>
 
       <ul class="navbar-nav ms-auto ms-md-0 me-lg-4">
         <li class="nav-item dropdown">
@@ -36,8 +36,6 @@ $(document).ready(function () {
                 Tela Cheia
               </button>
 
-              <div class="dropdown-item-text p-3" id="fabrica-contexto" style="width: min(22rem, calc(100vw - 2rem));"></div>
-
               <a class="dropdown-item text-danger fw-semibold" id="exit-menu" href="/logout">
                 <i class="fas fa-door-closed me-1"></i>
                 Sair
@@ -57,7 +55,7 @@ $(document).ready(function () {
     cache: false,
     async: false,
     success: function (data) {
-      navbarList = data.navbar;
+      navbarList = organizarNavegacaoAdmin(data.navbar);
       menuHabilitado = data.menu_habilitado !== false;
     },
     error: function (data) {
@@ -70,12 +68,14 @@ $(document).ready(function () {
     }
   });
 
-  navbar = navbar.replace('__MENU_TOGGLE__', menuHabilitado ? '<button class="btn btn-link order-1 order-lg-0 me-4 me-lg-0" id="sidebarToggle" aria-label="Abrir menu"><i class="fas fa-bars"></i></button>' : '');
+  navbar = navbar.replace('__MENU_TOGGLE__', menuHabilitado ? '<button class="btn btn-link order-1 order-lg-0 me-2 me-lg-0" id="sidebarToggle" aria-label="Abrir menu"><i class="fas fa-bars"></i></button>' : '');
   if (!menuHabilitado) $('body').addClass('sb-topbar-only').removeClass('sb-sidenav-toggled');
 
   slidebar = menuHabilitado ? createList(navbarList) : '';
 
   main = $('main').html();
+
+  if (!menuHabilitado) navbar = '';
 
   page = `
 
@@ -84,9 +84,10 @@ $(document).ready(function () {
     <div id="layoutSidenav">
 
       ${menuHabilitado ? `<div id="slidebar">
-        <nav class="sb-sidenav accordion sb-sidenav-dark" id="sidenavAccordion">
+        <nav class="sb-sidenav accordion sb-sidenav-dark" id="sidenavAccordion" aria-label="Navegação principal">
           <div class="sb-sidenav-menu">
             <div class="nav pt-4">
+              <label class="aloha-nav-search" for="aloha-nav-filter"><i class="fas fa-magnifying-glass" aria-hidden="true"></i><input id="aloha-nav-filter" type="search" placeholder="Buscar página" autocomplete="off"><kbd>/</kbd></label>
               ${slidebar}
             </div>
           </div>
@@ -103,6 +104,34 @@ $(document).ready(function () {
 
   $('body').html(page);
 
+  $('#aloha-nav-filter').on('input', function() {
+    var query = $(this).val().trim().toLocaleLowerCase('pt-BR');
+    $('#sidenavAccordion .navigation').each(function() {
+      $(this).toggleClass('d-none', !!query && !$(this).text().trim().toLocaleLowerCase('pt-BR').includes(query));
+    });
+    $('#sidenavAccordion .collapse').each(function() {
+      var hasMatch = $(this).find('.navigation:not(.d-none)').length > 0;
+      $(this).toggleClass('d-none', !!query && !hasMatch);
+      if (query && hasMatch) $(this).addClass('show');
+    });
+    $('#sidenavAccordion .nav-link:not(.navigation)').each(function() {
+      var target = $(this).attr('data-bs-target');
+      $(this).toggleClass('d-none', !!query && !$(target).find('.navigation:not(.d-none)').length);
+    });
+    $('#sidenavAccordion .sb-sidenav-menu-heading').each(function() {
+      var items = $(this).nextUntil('.sb-sidenav-menu-heading');
+      $(this).toggleClass('d-none', !!query && !items.find('.navigation:not(.d-none)').length && !items.filter('.navigation:not(.d-none)').length);
+    });
+  });
+  $('#aloha-nav-filter').on('keydown', function(e) {
+    if (e.key === 'Escape') $(this).val('').trigger('input').trigger('blur');
+  });
+  $(document).on('keydown', function(e) {
+    if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) {
+      e.preventDefault(); $('#aloha-nav-filter').trigger('focus');
+    }
+  });
+
   if (menuHabilitado && localStorage.getItem('alohaSidebarToggled') === 'true') {
     $('body').addClass('sb-sidenav-toggled');
   } else if (menuHabilitado && localStorage.getItem('alohaSidebarToggled') === 'false') {
@@ -116,6 +145,7 @@ $(document).ready(function () {
     url: '/api/login/profile',
     type: 'GET',
     success: function (data) {
+      window.alohaProfile = data.profile;
       $('.user-name').html(data.profile.nome);
     },
     error: function (data) {
@@ -164,6 +194,47 @@ $(document).ready(function () {
 
 });
 
+function installOperatorToolbar() {
+  var frame = $('iframe')[0];
+  var frameBody = frame && frame.contentDocument && frame.contentDocument.body;
+  if (!frameBody || frameBody.querySelector('.aloha-operator-tools')) return;
+
+  frameBody.insertAdjacentHTML('afterbegin', `
+    <div class="aloha-operator-tools" role="region" aria-label="Controles do gerente">
+      <span class="aloha-operator-name"></span>
+      <div id="fabrica-contexto" class="aloha-operator-factory"></div>
+      <button type="button" class="btn btn-light btn-sm" id="manager-fullscreen" aria-label="Ativar tela cheia"><i class="fas fa-expand" aria-hidden="true"></i></button>
+      <a class="btn btn-light btn-sm" href="/logout" target="_top" aria-label="Sair"><i class="fas fa-right-from-bracket" aria-hidden="true"></i></a>
+    </div>
+  `);
+
+  if (window.alohaProfile) {
+    $(frame.contentDocument).find('.aloha-operator-name').text(window.alohaProfile.nome || 'Gerente');
+  } else {
+    $.ajax({
+      url: '/api/login/profile',
+      type: 'GET',
+      success: function(data) {
+        window.alohaProfile = data.profile;
+        $(frame.contentDocument).find('.aloha-operator-name').text(data.profile.nome || 'Gerente');
+      }
+    });
+  }
+
+  $(frame.contentDocument).on('click', '#manager-fullscreen', function() {
+    var root = window.parent.document.documentElement;
+    if (!window.parent.document.fullscreenElement) {
+      root.requestFullscreen();
+    } else {
+      window.parent.document.exitFullscreen();
+    }
+  });
+  $(frame.contentDocument).on('change', '#contexto-fabrica', function() {
+    carregarContextoFabrica($(this).val());
+  });
+  carregarContextoFabrica();
+}
+
 function carregarContextoFabrica(fabricaId) {
   var dados = {};
   if (fabricaId) dados.fabrica_id = fabricaId;
@@ -191,7 +262,10 @@ function carregarContextoFabrica(fabricaId) {
       html += `
         </select>
       `;
-      $('#fabrica-contexto').html(html);
+      var context = $('.sb-topnav').length
+        ? $('#fabrica-contexto')
+        : $('iframe').contents().find('#fabrica-contexto');
+      context.html(html);
     }
   });
 }
@@ -239,4 +313,38 @@ function createList(pages) {
   }
 
   return list;
+}
+
+function organizarNavegacaoAdmin(items) {
+  var paginas = {};
+  function mapear(pages) {
+    (pages || []).forEach(function(page) {
+      if (page.type === 'link') paginas[page.path] = page;
+      if (page.pages) mapear(page.pages);
+    });
+  }
+  mapear(items);
+
+  // Full admin navigation has all of these routes. Keep setup-pending and
+  // permission-scoped menus in the shape supplied by the existing API.
+  if (!paginas['producao-analise'] || !paginas.usuarios || !paginas.cargos || !paginas.fabricas || !paginas.marcas) return items;
+
+  return [
+    { type: 'header', title: 'ACOMPANHAMENTO' },
+    paginas['producao-analise'],
+    paginas['producao-alerta-imediato'],
+    { type: 'header', title: 'PRODUÇÃO' },
+    { type: 'collapse', title: 'Planejamento', icon: 'gears', pages: [
+      paginas['producao-turnos'], paginas['producao-metas'], paginas['producao-objetivos']
+    ].filter(Boolean) },
+    { type: 'collapse', title: 'Comunicações', icon: 'comments', pages: [
+      paginas['producao-alertas'], paginas['producao-webhook']
+    ].filter(Boolean) },
+    { type: 'header', title: 'ACESSO' },
+    { type: 'collapse', title: 'Pessoas e permissões', icon: 'user', pages: [paginas.usuarios, paginas.cargos] },
+    { type: 'header', title: 'ESTRUTURA' },
+    paginas.fabricas,
+    paginas.marcas,
+    paginas['fabricas/loja']
+  ].filter(Boolean);
 }

@@ -12,6 +12,7 @@
   <link rel="shortcut icon" href="/assets/imgs/favicon.ico" type="image/x-icon">
   <title>Cargos - Aloha System</title>
   <link rel="stylesheet" href="/libs/bootstrap/bootstrap.css">
+  <link rel="stylesheet" href="/assets/css/design-system.css?v=20261219-3">
 </head>
 <body>
 

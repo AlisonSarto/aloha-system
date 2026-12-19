@@ -1,0 +1,116 @@
+{
+  "navItems": [
+    {
+      "text": "Análise de produção",
+      "href": "/app/?producao-analise"
+    },
+    {
+      "text": "Enviar alerta imediato",
+      "href": "/app/?producao-alerta-imediato"
+    },
+    {
+      "text": "Turnos",
+      "href": "/app/?producao-turnos"
+    },
+    {
+      "text": "Metas por equipe",
+      "href": "/app/?producao-metas"
+    },
+    {
+      "text": "Objetivos compartilhados",
+      "href": "/app/?producao-objetivos"
+    },
+    {
+      "text": "Avisos e alertas",
+      "href": "/app/?producao-alertas"
+    },
+    {
+      "text": "Notificações via webhook",
+      "href": "/app/?producao-webhook"
+    },
+    {
+      "text": "Usuários",
+      "href": "/app/?usuarios"
+    },
+    {
+      "text": "Cargos",
+      "href": "/app/?cargos"
+    },
+    {
+      "text": "Fábricas",
+      "href": "/app/?fabricas"
+    },
+    {
+      "text": "Marcas",
+      "href": "/app/?marcas"
+    }
+  ],
+  "results": [
+    {
+      "route": "/app/?producao-analise",
+      "title": "Análise de produção - Aloha System"
+    },
+    {
+      "route": "/app/?producao-alerta-imediato",
+      "title": "Alerta imediato - Aloha System"
+    },
+    {
+      "route": "/app/?producao-turnos",
+      "title": "Turnos - Aloha System"
+    },
+    {
+      "route": "/app/?producao-metas",
+      "title": "Metas por equipe - Aloha System"
+    },
+    {
+      "route": "/app/?producao-objetivos",
+      "title": "Objetivos compartilhados - Aloha System"
+    },
+    {
+      "route": "/app/?producao-alertas",
+      "title": "Avisos e alertas - Aloha System"
+    },
+    {
+      "route": "/app/?producao-webhook",
+      "title": "Notificações via webhook - Aloha System"
+    },
+    {
+      "route": "/app/?usuarios",
+      "title": "Usuários - Aloha System"
+    },
+    {
+      "route": "/app/?cargos",
+      "title": "Cargos - Aloha System"
+    },
+    {
+      "route": "/app/?fabricas",
+      "title": "Fábricas - Aloha System"
+    },
+    {
+      "route": "/app/?marcas",
+      "title": "Marcas - Aloha System"
+    },
+    {
+      "managerTitle": "Produção - Aloha System",
+      "navHidden": true,
+      "managerPages": [
+        {
+          "path": "estoque",
+          "title": "Produção - Aloha System"
+        },
+        {
+          "path": "estoque/entrada-carrinho",
+          "title": "Entrada de carrinho - Aloha System"
+        },
+        {
+          "path": "estoque/saida-bobina",
+          "title": "Saída de bobina - Aloha System"
+        },
+        {
+          "path": "estoque/saida-concentrado",
+          "title": "Saída de concentrado - Aloha System"
+        }
+      ]
+    }
+  ]
+}
