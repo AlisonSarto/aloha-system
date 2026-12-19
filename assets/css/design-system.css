@@ -143,8 +143,9 @@ body:has(#email) h1 { font-size: 1.65rem; }
   .aloha-shell-factory { width: min(14rem, 42vw); margin-right: .35rem !important; }
   .aloha-shell-factory .form-select { min-height: 36px; padding-block: .3rem; font-size: .82rem; }
   #slidebar { position: fixed; z-index: 1035; inset: 58px auto 0 0; width: min(290px, 86vw); box-shadow: var(--aloha-shadow); }
-  body.sb-sidenav-toggled #slidebar { transform: translateX(-100%); }
-  body:not(.sb-sidenav-toggled) #slidebar { transform: translateX(0); }
+  body.sb-sidenav-toggled #layoutSidenav #slidebar { transform: translateX(-100%); }
+  body:not(.sb-sidenav-toggled) #layoutSidenav #slidebar { transform: translateX(0); }
+  body.sb-sidenav-toggled #layoutSidenav #layoutSidenav_content:before { display: none; }
   #layoutSidenav_content { width: 100%; margin-left: 0 !important; padding-left: 0 !important; }
   #layoutSidenav_content iframe { min-height: calc(100dvh - 58px); }
   main:has(#dashboard-gerente) .hero-produção > .d-flex { flex-direction: column; }
