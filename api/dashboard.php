@@ -69,6 +69,7 @@ if ($run) {
   if ($producing) $activeSeconds += max(0, time() - $cursor);
 
   $shift = [
+    'id' => $runId,
     'turno' => $run['turno_nome'],
     'status' => $run['status'],
     'pessoas' => $people,

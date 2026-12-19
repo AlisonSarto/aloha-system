@@ -14,9 +14,13 @@ $execucaoId = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT, ['options' =>
   <link rel="stylesheet" href="/libs/bootstrap/bootstrap.css">
   <style>
     .metric-card { border-top: 3px solid var(--bs-primary); }
-    .event-line { border-left: 2px solid var(--bs-border-color); margin-left: .55rem; padding: 0 0 1.5rem 1.25rem; position: relative; }
-    .event-line::before { content: ''; position: absolute; left: -.42rem; top: .25rem; width: .7rem; height: .7rem; border-radius: 50%; background: var(--bs-primary); }
-    .event-line:last-child { border-left-color: transparent; padding-bottom: 0; }
+    .eventos-timeline { position: relative; padding-left: 2rem; }
+    .eventos-timeline::before { content: ''; position: absolute; left: .65rem; top: .5rem; bottom: .5rem; width: 2px; background: #dee2e6; }
+    .event-line { position: relative; margin-bottom: 1rem; overflow-wrap: anywhere; }
+    .event-line::before { content: ''; position: absolute; left: -1.72rem; top: .35rem; width: 12px; height: 12px; border-radius: 50%; background: var(--ponto, #0d6efd); border: 2px solid #fff; box-shadow: 0 0 0 1px var(--ponto, #0d6efd); }
+    .event-type-dot { display: inline-block; width: .65rem; height: .65rem; border-radius: 50%; background: var(--ponto); margin-right: .4rem; vertical-align: .05rem; }
+    .photo-preview { max-width: 100%; max-height: min(75vh, 900px); object-fit: contain; }
+    @media (max-width: 575.98px) { .eventos-timeline { padding-left: 1.65rem; } .event-line::before { left: -1.38rem; } }
   </style>
   <link rel="stylesheet" href="/assets/css/design-system.css?v=20261219-3">
 </head>
@@ -36,7 +40,7 @@ $execucaoId = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT, ['options' =>
     </div>
     <section class="card mb-4"><div class="card-header"><h2 class="h5 mb-0">Confirmações de presença</h2></div><div class="card-body" id="lista-presencas"></div></section>
     <section class="card mb-4"><div class="card-header"><h2 class="h5 mb-0">Pacotes por produto</h2></div><div class="card-body" id="lista-produtos"></div></section>
-    <section class="card"><div class="card-header"><h2 class="h5 mb-0">Eventos da execução</h2></div><div class="card-body" id="lista-eventos"></div></section>
+    <section class="card"><div class="card-header"><div class="d-flex flex-wrap align-items-center justify-content-between gap-3"><h2 class="h5 mb-0">Eventos da execução</h2><button class="btn btn-sm btn-outline-secondary" id="limpar-filtro-eventos" type="button">Limpar filtro</button></div><div id="filtro-tipos-eventos" class="d-flex flex-wrap gap-2 mt-3" aria-label="Filtrar eventos por tipo"></div></div><div class="card-body"><div class="eventos-timeline" id="lista-eventos" aria-live="polite"></div></div></section>
   </div>
 <?php else: ?>
   <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4"><div><h1 class="h2 mb-1">Análise de produção</h1><p class="text-secondary mb-0"><span id="fabrica-nome"></span> · Execuções de turno do dia selecionado.</p></div><form id="filtro-data" class="d-flex gap-2 align-items-end"><div><label class="form-label" for="data-execucao">Data</label><input class="form-control" type="date" id="data-execucao" value="<?= htmlspecialchars($dataHoje, ENT_QUOTES, 'UTF-8') ?>" required></div><button class="btn btn-primary" type="submit">Consultar</button></form></div>
@@ -44,8 +48,10 @@ $execucaoId = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT, ['options' =>
   <section class="card"><div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead><tr><th>Turno</th><th>Gerente</th><th>Início</th><th>Fim</th><th>Pacotes</th><th>Estado</th><th><span class="visually-hidden">Detalhe</span></th></tr></thead><tbody id="lista-execucoes"><tr><td colspan="7" class="text-center text-secondary py-4">Carregando execuções...</td></tr></tbody></table></div></section>
 <?php endif; ?>
 </main>
+<div class="modal fade" id="foto-modal" tabindex="-1" aria-labelledby="foto-modal-titulo" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content"><div class="modal-header"><h2 class="modal-title fs-5" id="foto-modal-titulo">Foto do evento</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button></div><div class="modal-body text-center"><img class="photo-preview" id="foto-modal-imagem" alt="Foto da execução"></div></div></div></div>
+<script src="/libs/bootstrap/bootstrap.js"></script>
 <script src="/libs/jquery/jquery.js"></script>
 <script src="/libs/font-aweresome/font-aweresome.js"></script>
-<script src="./assets/js/producao-analise.js?v=20261214-1"></script>
+<script src="./assets/js/producao-analise.js?v=20261219-2"></script>
 </body>
 </html>

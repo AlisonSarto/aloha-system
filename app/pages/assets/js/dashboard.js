@@ -46,7 +46,8 @@
       $('#dashboard-shift').html('<div class="dashboard-empty"><strong>Nenhum turno em andamento</strong>Quando a produção começar, os indicadores do turno aparecerão aqui.</div>' + concentrate);
       return;
     }
-    $('#shift-live').removeClass('d-none').html('<span></span>' + (shift.status === 'pausa' ? 'Turno em pausa' : 'Turno em andamento'));
+    $('#shift-live').attr('href', '/app/?producao-analise?id=' + encodeURIComponent(shift.id)).removeClass('d-none');
+    $('#shift-live-label').text(shift.status === 'pausa' ? 'Turno em pausa' : 'Turno em andamento');
     var product = shift.produto_atual ? escapeHtml(shift.produto_atual) : 'Sem produção registrada';
     var frequency = shift.frequencia == null ? 'Sem dados' : formatNumber(Number(shift.frequencia), 2) + ' pacotes/h';
     $('#dashboard-shift').html('<p class="dashboard-shift-name">' + escapeHtml(shift.turno) + (shift.status === 'pausa' ? ' · em pausa' : '') + '</p><div class="dashboard-metrics">' +
