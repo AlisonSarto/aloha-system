@@ -7,3 +7,7 @@
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteRule ^([^\.]+)$ $1.html [NC,L]
 </IfModule>
+
+<IfModule mod_php.c>
+  php_value auto_prepend_file /var/www/html/server/funcs/asset-cache.php
+</IfModule>
