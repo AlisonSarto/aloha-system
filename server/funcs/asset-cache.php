@@ -19,7 +19,7 @@ function asset_version(string $url): ?string
     }
 
     $extension = strtolower(pathinfo($file, PATHINFO_EXTENSION));
-    if (!in_array($extension, ['css', 'js', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'ico'], true)) {
+    if (!in_array($extension, ['css', 'js', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'bmp', 'tif', 'tiff', 'svg', 'ico'], true)) {
         return null;
     }
 
