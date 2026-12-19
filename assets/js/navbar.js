@@ -1,8 +1,12 @@
 $(document).ready(function () {
 
   var script = document.createElement('script');
-  script.src = '/assets/js/navigation.js?v=20261203-1';
-  document.head.appendChild(script);
+  fetch('/asset-version.php?path=' + encodeURIComponent('/assets/js/navigation.js'))
+    .then(function (response) { return response.ok ? response.json() : null; })
+    .then(function (data) {
+      script.src = '/assets/js/navigation.js' + (data && data.version ? '?v=' + data.version : '');
+      document.head.appendChild(script);
+    });
 
   $('body').addClass('sb-nav-fixed');
 
@@ -103,6 +107,16 @@ $(document).ready(function () {
   `;
 
   $('body').html(page);
+
+  $('img[src="/assets/imgs/logo.png"]').each(function () {
+    var logo = this;
+    fetch('/asset-version.php?path=' + encodeURIComponent('/assets/imgs/logo.png'))
+      .then(function (response) { return response.ok ? response.json() : null; })
+      .then(function (data) {
+        if (data && data.version) logo.src = '/assets/imgs/logo.png?v=' + data.version;
+      })
+      .catch(function () {});
+  });
 
   $('#aloha-nav-filter').on('input', function() {
     var query = $(this).val().trim().toLocaleLowerCase('pt-BR');
