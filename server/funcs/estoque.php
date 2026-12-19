@@ -38,7 +38,8 @@
     $marca = estoqueTextoNormalizar($marcaNome);
     $ignoradas = array_merge(preg_split('/\s+/', trim($marca)), [
       'pacote', 'pacotes', 'concentrado', 'concentrados', 'sabor', 'grama', 'gramas', 'gram', 'grams',
-      'kg', 'kgs', 'g', 'ml', 'l', 'un', 'unidade', 'unidades', 'cx', 'caixa', 'caixas', 'pct'
+      'kg', 'kgs', 'g', 'ml', 'l', 'un', 'unidade', 'unidades', 'cx', 'caixa', 'caixas', 'pct',
+      'de', 'da', 'do', 'das', 'dos', 'ficticio', 'ficticia'
     ]);
     $ignoradas = array_filter($ignoradas, fn($palavra) => $palavra !== '');
     $tokens = array_values(array_filter(explode(' ', trim($texto)), function($palavra) use ($ignoradas) {
