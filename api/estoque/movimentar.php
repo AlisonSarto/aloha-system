@@ -169,13 +169,45 @@
     $updateCor->bind_param('si', $corProduto, $execucaoId); $updateCor->execute();
   }
 
+  $avisoConcentrado = null;
+  $itensExecucao = [];
+  if ($operacao === 'entrada_carrinho') {
+    $stmtUltimoConcentrado = $conn->prepare("SELECT m.produto_nome, m.marca_id, ma.nome AS marca_nome FROM estoque_movimentos m INNER JOIN marcas ma ON ma.id=m.marca_id WHERE m.execucao_id=? AND m.operacao='saida_concentrado' ORDER BY m.registrado_em DESC, m.id DESC LIMIT 1");
+    $stmtUltimoConcentrado->bind_param('i', $execucaoId);
+    $stmtUltimoConcentrado->execute();
+    $ultimoConcentrado = $stmtUltimoConcentrado->get_result()->fetch_assoc();
+
+    $stmtItens = $conn->prepare('SELECT m.operacao, m.produto_nome, m.quantidade, ma.nome AS marca_nome FROM estoque_movimentos m INNER JOIN marcas ma ON ma.id=m.marca_id WHERE m.execucao_id=? ORDER BY m.registrado_em DESC, m.id DESC');
+    $stmtItens->bind_param('i', $execucaoId);
+    $stmtItens->execute();
+    $itensExecucao = $stmtItens->get_result()->fetch_all(MYSQLI_ASSOC);
+
+    $mesmaMarca = $ultimoConcentrado && (int) $ultimoConcentrado['marca_id'] === $marcaId;
+    $mesmoSabor = $ultimoConcentrado
+      && estoqueSaborNormalizar($produtoNome, (string) $marca['nome']) !== ''
+      && estoqueSaborNormalizar($produtoNome, (string) $marca['nome']) === estoqueSaborNormalizar((string) $ultimoConcentrado['produto_nome'], (string) $ultimoConcentrado['marca_nome']);
+    if (!$ultimoConcentrado || !$mesmaMarca || !$mesmoSabor) {
+      $avisoConcentrado = [
+        'titulo' => 'Confira o concentrado deste pacote',
+        'mensagem' => !$ultimoConcentrado
+          ? 'Não há concentrado lançado nesta produção. O concentrado pode estar ausente; confira os itens lançados e registre o concentrado do pacote.'
+          : 'O último concentrado lançado nesta produção pode estar ausente ou divergente do pacote. Confira os itens lançados antes de continuar.',
+        'pacote_nome' => $produtoNome,
+        'marca_nome' => (string) $marca['nome'],
+        'marca_id' => $marcaId
+      ];
+    }
+  }
+
   send([
     'status' => 200,
     'message' => $operacao === 'entrada_carrinho' ? 'Entrada do carrinho registrada no Gestão Click' : 'Saída registrada no Gestão Click',
     'produto_nome' => $produtoNome,
     'quantidade' => $quantidade,
     'estoque_anterior' => $estoqueAnterior,
-    'estoque_atual' => $estoqueAtual
+    'estoque_atual' => $estoqueAtual,
+    'aviso_concentrado' => $avisoConcentrado,
+    'itens_execucao' => $itensExecucao
   ]);
 
 ?>

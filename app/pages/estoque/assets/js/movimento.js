@@ -6,6 +6,7 @@ var produtoSelecionadoEstoque = null;
 var carregandoProdutosEstoque = false;
 var fotoCapturadaCarrinho = null;
 var cameraCarrinhoStream = null;
+var sugestaoConcentrado = new URLSearchParams(window.location.search);
 
 $(document).ready(function() {
   operacaoEstoque = $('#form-movimento-estoque').data('operacao');
@@ -159,7 +160,18 @@ function atualizarConversaoQuantidadeEstoque() {
   if (quantidade <= 20000) $('#conversao-quantidade-estoque').text(conversao);
 }
 
-function mostrarResultadoMovimentoEstoque(sucesso, mensagem) {
+function mostrarResultadoMovimentoEstoque(sucesso, mensagem, avisoConcentrado, itensExecucao) {
+  if (sucesso && avisoConcentrado) {
+    var itensHtml = (itensExecucao || []).map(function(item) {
+      var tipo = item.operacao === 'entrada_carrinho' ? 'Pacote' : (item.operacao === 'saida_concentrado' ? 'Concentrado' : 'Bobina');
+      var quantidade = Number(item.quantidade).toLocaleString('pt-BR');
+      return `<li><strong>${tipo}:</strong> ${escaparEstoque(item.produto_nome)} · ${escaparEstoque(item.marca_nome)} · ${quantidade}</li>`;
+    }).join('');
+    var urlConcentrado = '/app/?estoque/saida-concentrado?sugestao_marca_id=' + encodeURIComponent(avisoConcentrado.marca_id)
+      + '&sugestao_sabor=' + encodeURIComponent(avisoConcentrado.pacote_nome);
+    $('body').html(`<main class="container-fluid min-vh-100 bg-success text-white d-flex flex-column justify-content-center align-items-center text-center p-4"><i class="fas fa-check-circle display-1 mb-3" aria-hidden="true"></i><h1 class="h2">Entrada registrada</h1><p class="fs-5">${escaparEstoque(mensagem)}</p><section class="alert alert-warning text-start shadow-lg p-4 mt-3" style="width:min(760px,96vw)" role="alertdialog" aria-modal="true" aria-labelledby="aviso-concentrado-titulo"><h2 class="h3" id="aviso-concentrado-titulo">${escaparEstoque(avisoConcentrado.titulo)}</h2><p>${escaparEstoque(avisoConcentrado.mensagem)}</p><p class="mb-3"><strong>Pacote:</strong> ${escaparEstoque(avisoConcentrado.pacote_nome)} · ${escaparEstoque(avisoConcentrado.marca_nome)}</p><div class="d-grid gap-2"><button class="btn btn-outline-dark btn-lg" type="button" data-bs-toggle="collapse" data-bs-target="#itens-lancados-alerta" aria-expanded="false">Conferir itens lançados nesta produção</button><a class="btn btn-primary btn-lg" href="${urlConcentrado}" target="_top">Lançar concentrado de ${escaparEstoque(avisoConcentrado.pacote_nome)} · ${escaparEstoque(avisoConcentrado.marca_nome)}</a><button class="btn btn-outline-secondary btn-lg" type="button" onclick="window.parent.location.href='/app/?estoque'">Continuar</button></div><div class="collapse mt-3" id="itens-lancados-alerta"><ul class="list-group text-start">${itensHtml || '<li class="list-group-item">Nenhum item lançado nesta produção.</li>'}</ul></div></section></main>`);
+    return;
+  }
   var cor = sucesso ? 'success' : 'danger';
   var icone = sucesso ? 'check-circle' : 'circle-exclamation';
   var titulo = sucesso ? 'Operação concluída' : 'Operação não concluída';
@@ -185,8 +197,17 @@ function carregarContextoEstoque() {
         return;
       }
       var fabricaNome = data.fabrica && data.fabrica.nome ? data.fabrica.nome : 'Fábrica ativa';
+      var sugestaoMarcaId = Number(sugestaoConcentrado.get('sugestao_marca_id'));
+      if (operacaoEstoque === 'saida_concentrado' && sugestaoMarcaId) {
+        marcaSelecionadaEstoque = marcasEstoque.find(function(marca) { return Number(marca.id) === sugestaoMarcaId; }) || null;
+      }
       renderizarOpcoesMarcas();
-      mostrarMensagemEstoque(`${fabricaNome} · escolha a marca para começar.`, 'info');
+      if (marcaSelecionadaEstoque && operacaoEstoque === 'saida_concentrado') {
+        carregarProdutosEstoque();
+        mostrarMensagemEstoque(`Concentrado sugerido para ${marcaSelecionadaEstoque.nome}. Confira o produto e a quantidade.`, 'info');
+      } else {
+        mostrarMensagemEstoque(`${fabricaNome} · escolha a marca para começar.`, 'info');
+      }
     },
     error: function(xhr) {
       $('#opcoes-marcas').html('<div class="col-12"><div class="alert alert-danger mb-0">Não foi possível carregar as marcas.</div></div>');
@@ -226,12 +247,20 @@ function carregarProdutosEstoque() {
       }
       produtosEstoque = data.produtos;
       $('#marca-escolhida-produto').text(marcaSelecionadaEstoque.nome);
+      var saborSugerido = sugestaoConcentrado.get('sugestao_sabor');
+      if (operacaoEstoque === 'saida_concentrado' && saborSugerido) {
+        var nomeSabor = normalizarNomeSaborEstoque(saborSugerido, marcaSelecionadaEstoque.nome);
+        produtoSelecionadoEstoque = produtosEstoque.find(function(produto) {
+          var nomeProduto = normalizarNomeSaborEstoque(produto.nome, marcaSelecionadaEstoque.nome);
+          return nomeProduto && nomeProduto === nomeSabor;
+        }) || null;
+      }
       if (!produtosEstoque.length) {
         $('#opcoes-produtos').html('<div class="col-12"><div class="alert alert-warning mb-0">Este grupo não possui produtos disponíveis.</div></div>');
         mostrarMensagemEstoque('Este grupo não possui produtos disponíveis.', 'warning');
       } else {
         renderizarOpcoesProdutos();
-        mostrarMensagemEstoque('Produtos carregados. Escolha o produto.', 'info');
+        mostrarMensagemEstoque(produtoSelecionadoEstoque ? 'Produto sugerido selecionado. Confira os dados antes de registrar.' : 'Produtos carregados. Escolha o produto.', 'info');
       }
       $('#historico-operacoes-estoque').addClass('d-none');
       mostrarEtapaEstoque(2);
@@ -246,6 +275,14 @@ function carregarProdutosEstoque() {
       $('#proximo-etapa-marca').prop('disabled', !marcaSelecionadaEstoque).html('Próximo <i class="fas fa-arrow-right ms-1" aria-hidden="true"></i>');
     }
   });
+}
+
+function normalizarNomeSaborEstoque(nome, marcaNome) {
+  var ignoradas = ['pacote', 'pacotes', 'concentrado', 'concentrados', 'sabor', 'grama', 'gramas', 'gram', 'grams', 'kg', 'kgs', 'g', 'ml', 'l', 'un', 'unidade', 'unidades', 'cx', 'caixa', 'caixas', 'pct'];
+  var marca = String(marcaNome || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(/\s+/);
+  return String(nome || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(/\s+/)
+    .filter(function(token) { return token && ignoradas.indexOf(token) === -1 && marca.indexOf(token) === -1 && !/^\d+$/.test(token); })
+    .sort().join(' ');
 }
 
 function renderizarOpcoesProdutos() {
@@ -322,7 +359,7 @@ $('#form-movimento-estoque').on('submit', function(event) {
       var quantidadeFormatada = operacaoEstoque === 'entrada_carrinho'
         ? `${quantidade.toLocaleString('pt-BR')} pacotes`
         : `${quantidade.toLocaleString('pt-BR')} g (${(quantidade / 1000).toLocaleString('pt-BR')} kg)`;
-      mostrarResultadoMovimentoEstoque(true, `${data.message}: ${data.produto_nome} · ${quantidadeFormatada}`);
+      mostrarResultadoMovimentoEstoque(true, `${data.message}: ${data.produto_nome} · ${quantidadeFormatada}`, data.aviso_concentrado || null, data.itens_execucao || []);
     },
     error: function(xhr) {
       mostrarResultadoMovimentoEstoque(false, mensagemErroEstoque(xhr, 'Não foi possível atualizar o estoque no Gestão Click.'));

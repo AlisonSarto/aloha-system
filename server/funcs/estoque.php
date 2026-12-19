@@ -27,6 +27,25 @@
     return $categorias[$operacao] ?? null;
   }
 
+  function estoqueSaborNormalizar(string $nome, string $marcaNome = ''): string {
+    $texto = iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $nome) ?: $nome;
+    $marca = iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $marcaNome) ?: $marcaNome;
+    $texto = strtolower($texto);
+    $marca = strtolower($marca);
+    $texto = preg_replace('/[^a-z0-9]+/', ' ', $texto);
+    $marca = preg_replace('/[^a-z0-9]+/', ' ', $marca);
+    $ignoradas = array_merge(preg_split('/\s+/', trim($marca)), [
+      'pacote', 'pacotes', 'concentrado', 'concentrados', 'sabor', 'grama', 'gramas', 'gram', 'grams',
+      'kg', 'kgs', 'g', 'ml', 'l', 'un', 'unidade', 'unidades', 'cx', 'caixa', 'caixas', 'pct'
+    ]);
+    $ignoradas = array_filter($ignoradas, fn($palavra) => $palavra !== '');
+    $tokens = array_values(array_filter(explode(' ', trim($texto)), function($palavra) use ($ignoradas) {
+      return $palavra !== '' && !in_array($palavra, $ignoradas, true) && !ctype_digit($palavra);
+    }));
+    sort($tokens);
+    return implode(' ', $tokens);
+  }
+
   function estoqueGrupoMarca($marca, $categoria) {
     $grupos = [
       'pacotes' => 'grupo_pacotes_id',
