@@ -110,7 +110,7 @@ foreach ($stmt->get_result()->fetch_all(MYSQLI_ASSOC) as $linha) $insumos[$linha
 $stmt = $conn->prepare("SELECT e.id,e.tipo,e.titulo,e.detalhes,e.ocorrido_em,e.automatico,m.operacao,m.quantidade,m.produto_nome,m.marca_id,m.foto_carrinho,
   COALESCE(IF(m.foto_carrinho IS NULL,NULL,CONCAT('/api/estoque/foto?id=',m.id)),IF(pv.caminho_foto IS NULL,NULL,CONCAT('/api/producao/foto-validade.php?id=',pv.id))) foto_url
   FROM producao_eventos e LEFT JOIN estoque_movimentos m ON m.id=e.movimento_id LEFT JOIN producao_fotos_validade pv ON pv.evento_id=e.id
-  WHERE e.execucao_id=? ORDER BY e.ocorrido_em,e.id");
+  WHERE e.execucao_id=? ORDER BY e.ocorrido_em DESC,e.id DESC");
 $stmt->bind_param('i', $id); $stmt->execute();
 $eventos = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 foreach ($eventos as &$evento) {

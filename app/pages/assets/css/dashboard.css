@@ -17,7 +17,7 @@
 .dashboard-empty, .dashboard-loading { padding: 1.2rem; border-radius: 10px; background: #f6f9f6; color: #64766b; text-align: center; }
 .dashboard-empty strong { display: block; margin-bottom: .25rem; color: #30493b; }
 .dashboard-live { display: inline-flex; align-items: center; gap: .45rem; color: #27764b; font-size: .8rem; font-weight: 700; }
-.dashboard-live span { width: 8px; height: 8px; border-radius: 50%; background: #31a66b; box-shadow: 0 0 0 4px #e8f5ed; }
+.dashboard-live > span:first-child { width: 8px; height: 8px; border-radius: 50%; background: #31a66b; box-shadow: 0 0 0 4px #e8f5ed; }
 .dashboard-shift-name { margin: -.5rem 0 1rem; color: #718278; }
 .dashboard-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; }
 .dashboard-metric { min-width: 0; padding: 1rem; border-radius: 12px; background: #f5f8f5; }
@@ -37,3 +37,5 @@
   .dashboard-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dashboard-metric { padding: .8rem; }
 }
+.dashboard-live-link { text-decoration: none; cursor: pointer; }
+.dashboard-live-link:hover, .dashboard-live-link:focus-visible { color: #146c43; text-decoration: underline; }

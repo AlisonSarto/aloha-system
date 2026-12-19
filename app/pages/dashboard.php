@@ -7,7 +7,7 @@
   <title>Visão geral - Aloha System</title>
   <link rel="stylesheet" href="/libs/bootstrap/bootstrap.css">
   <link rel="stylesheet" href="/assets/css/design-system.css?v=20261219-4">
-  <link rel="stylesheet" href="/app/pages/assets/css/dashboard.css?v=20261219-1">
+  <link rel="stylesheet" href="/app/pages/assets/css/dashboard.css?v=20261219-2">
 </head>
 <body>
 <main class="container-fluid dashboard-page px-3 px-lg-4 py-4">
@@ -48,7 +48,7 @@
         <p class="dashboard-eyebrow mb-1">AGORA</p>
         <h2 class="h4 mb-0" id="shift-title">Desempenho do turno</h2>
       </div>
-      <span class="dashboard-live d-none" id="shift-live"><span></span> Turno em andamento</span>
+      <a class="dashboard-live dashboard-live-link d-none" id="shift-live" href="#" target="_top"><span aria-hidden="true"></span><span id="shift-live-label">Turno em andamento</span><span class="visually-hidden"> — abrir detalhe da execução</span></a>
     </div>
     <div id="dashboard-shift" aria-live="polite">
       <div class="dashboard-loading">Carregando resumo do turno…</div>
@@ -57,6 +57,6 @@
 </main>
 <script src="/libs/jquery/jquery.js"></script>
 <script src="/libs/font-aweresome/font-aweresome.js"></script>
-<script src="/app/pages/assets/js/dashboard.js?v=20261219-1"></script>
+<script src="/app/pages/assets/js/dashboard.js?v=20261219-2"></script>
 </body>
 </html>
