@@ -63,3 +63,25 @@ document-level horizontal overflow. The legacy production route was also checked
 and now opens its shift-settings destination. A wide analysis table scrolls inside its own frame on mobile. The
 local app used a separate Docker network and database volume; the default
 compose stack was not used.
+
+## Revisão estrutural — etapa operacional
+
+Esta etapa mantém as 16 superfícies renderizadas, suas rotas e permissões. O inventário anterior continua sendo a lista de cobertura por rota; as alterações transversais e os pontos revistos nesta rodada estão rastreados abaixo.
+
+| Área revisada | Mudança estrutural | Revisão nesta rodada |
+| --- | --- | --- |
+| Navegação administrativa | A resposta original da navbar continua intacta; o cliente agrupa análise e alerta imediato, planejamento, comunicações, acesso e estrutura. | 11 rotas administrativas abriram os títulos esperados; agrupamento e filtro revisados em desktop e celular. |
+| Busca da navegação | Campo persistente filtra páginas pelo nome; `/` abre a busca e `Esc` limpa. | Busca isolou alerta imediato, expandiu o grupo correspondente e limpou com Escape. |
+| Contexto da fábrica | Seletor saiu do menu de conta e ficou no cabeçalho administrativo. | Seletor e largura móvel conferidos; gerente mantém seletor na barra própria. |
+| Terminal do gerente | Objetivos aparecem depois do total produzido, junto às métricas do turno; ações e estados continuam no terminal de página única. | As quatro rotas operacionais abriram em retrato/paisagem; sem navbar e com barra própria. |
+| Demais páginas e fluxos | Estruturas, formulários, tabelas, filtros e modais mantêm a entrega anterior. | O browser abriu as 11 rotas administrativas; conteúdo de integração Gestão Click não foi validado porque a fábrica de teste usa credenciais fictícias. Sem mudanças de regra, API, permissão ou persistência. |
+
+| Perfil e viewport | Resultado da rodada |
+| --- | --- |
+| Admin — desktop (1440 px) | Revisado: página de análise, grupos e seletor visíveis no cabeçalho. |
+| Admin — tablet (768/1024 px) | Revisado em 768 e 1024 px; menus e seletor cabem no cabeçalho. |
+| Admin — celular (390 px) | Revisado: menu lateral abre, busca e grupos funcionam; sem overflow horizontal. |
+| Gerente — tablet retrato (768 px) | Revisado: pré-produção e barra própria, sem navbar; objetivo não duplica antes da produção. |
+| Gerente — tablet paisagem (1024 px) | Revisado: terminal sem navbar e controles próprios visíveis na orientação horizontal. |
+
+Capturas comparativas desta rodada estão em `ui-redesign-evidence/stage-*`. As imagens `stage-before-*` reaproveitam as capturas `page-after-*` da rodada anterior como estado anterior da nova organização.

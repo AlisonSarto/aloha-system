@@ -18,7 +18,7 @@ $execucaoId = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT, ['options' =>
     .event-line::before { content: ''; position: absolute; left: -.42rem; top: .25rem; width: .7rem; height: .7rem; border-radius: 50%; background: var(--bs-primary); }
     .event-line:last-child { border-left-color: transparent; padding-bottom: 0; }
   </style>
-  <link rel="stylesheet" href="/assets/css/design-system.css?v=20261219-1">
+  <link rel="stylesheet" href="/assets/css/design-system.css?v=20261219-3">
 </head>
 <body>
 <main class="container-fluid px-3 px-lg-4 py-4">
