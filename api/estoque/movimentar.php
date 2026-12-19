@@ -161,13 +161,6 @@
     $conn->rollback();
     send(['status' => 500, 'message' => 'O saldo foi enviado ao Gestão Click, mas não foi possível salvar o histórico do ciclo de consumo']);
   }
-  $conn->commit();
-
-  producaoEvento($conn, $execucaoId, $operacao === 'entrada_carrinho' ? 'producao' : 'materia_prima', $operacao === 'entrada_carrinho' ? 'Carrinho produzido' : 'Saída de matéria-prima', $produtoNome . ' · ' . $quantidade, false, null, (int)$stmt->insert_id, $registradoEm);
-  if ($operacao === 'entrada_carrinho' && $corProduto) {
-    $updateCor = $conn->prepare('UPDATE producao_execucoes SET ultima_cor=? WHERE id=?');
-    $updateCor->bind_param('si', $corProduto, $execucaoId); $updateCor->execute();
-  }
 
   $avisoConcentrado = null;
   $itensExecucao = [];
@@ -182,7 +175,8 @@
     $stmtItens->execute();
     $itensExecucao = $stmtItens->get_result()->fetch_all(MYSQLI_ASSOC);
 
-    $mesmaMarca = $ultimoConcentrado && (int) $ultimoConcentrado['marca_id'] === $marcaId;
+    $mesmaMarca = $ultimoConcentrado
+      && estoqueTextoNormalizar((string) $ultimoConcentrado['marca_nome']) === estoqueTextoNormalizar((string) $marca['nome']);
     $mesmoSabor = $ultimoConcentrado
       && estoqueSaborNormalizar($produtoNome, (string) $marca['nome']) !== ''
       && estoqueSaborNormalizar($produtoNome, (string) $marca['nome']) === estoqueSaborNormalizar((string) $ultimoConcentrado['produto_nome'], (string) $ultimoConcentrado['marca_nome']);
@@ -197,6 +191,14 @@
         'marca_id' => $marcaId
       ];
     }
+  }
+
+  $conn->commit();
+
+  producaoEvento($conn, $execucaoId, $operacao === 'entrada_carrinho' ? 'producao' : 'materia_prima', $operacao === 'entrada_carrinho' ? 'Carrinho produzido' : 'Saída de matéria-prima', $produtoNome . ' · ' . $quantidade, false, null, (int)$stmt->insert_id, $registradoEm);
+  if ($operacao === 'entrada_carrinho' && $corProduto) {
+    $updateCor = $conn->prepare('UPDATE producao_execucoes SET ultima_cor=? WHERE id=?');
+    $updateCor->bind_param('si', $corProduto, $execucaoId); $updateCor->execute();
   }
 
   send([

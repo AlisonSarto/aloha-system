@@ -281,7 +281,7 @@ function normalizarNomeSaborEstoque(nome, marcaNome) {
   var ignoradas = ['pacote', 'pacotes', 'concentrado', 'concentrados', 'sabor', 'grama', 'gramas', 'gram', 'grams', 'kg', 'kgs', 'g', 'ml', 'l', 'un', 'unidade', 'unidades', 'cx', 'caixa', 'caixas', 'pct'];
   var marca = String(marcaNome || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(/\s+/);
   return String(nome || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(/\s+/)
-    .filter(function(token) { return token && ignoradas.indexOf(token) === -1 && marca.indexOf(token) === -1 && !/^\d+$/.test(token); })
+    .filter(function(token) { return token && ignoradas.indexOf(token) === -1 && marca.indexOf(token) === -1 && !/^\d+$/.test(token) && !/^\d+(?:\.\d+)?(?:kg|kgs|g|gr|gramas?|ml|l|un|unidades?|cx|pct)$/.test(token); })
     .sort().join(' ');
 }
 
