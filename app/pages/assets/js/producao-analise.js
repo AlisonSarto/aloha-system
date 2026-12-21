@@ -5,9 +5,9 @@
     return value === 'ativa' ? ['Em produção', 'text-bg-success'] : value === 'pausa' ? ['Em pausa', 'text-bg-warning'] : ['Encerrada', 'text-bg-secondary'];
   }
   var tipos = {
-    inicio: ['Início do turno', '#0d6efd'], producao: ['Produção', '#198754'], materia_prima: ['Matéria-prima', '#fd7e14'],
-    validade: ['Validade', '#ffc107'], pausa: ['Pausa', '#6f42c1'], retorno: ['Retorno', '#0dcaf0'],
-    equipe: ['Equipe', '#6f42c1'], fim: ['Fim do turno', '#495057'], aviso: ['Aviso', '#dc3545']
+    inicio: ['Shift start', '#0d6efd'], producao: ['Production', '#198754'], materia_prima: ['Raw material', '#fd7e14'],
+    validade: ['Expiry', '#ffc107'], pausa: ['Lunch break', '#6f42c1'], retorno: ['Return', '#0dcaf0'],
+    equipe: ['Workers', '#6f42c1'], fim: ['Shift end', '#495057'], aviso: ['Notice', '#dc3545']
   };
   function tipoEvento(type) { return tipos[type] || ['Outro evento', '#0d6efd']; }
   function abrirFoto(url, titulo) {
@@ -46,10 +46,21 @@
 
   $.getJSON('/api/producao/analise', { acao: 'detalhe', id: new URLSearchParams(location.search).get('id') }).done(function (data) {
     var run = data.execucao; var status = estado(run.status);
+    var runId = run.id;
+    function localInput(value) { if (!value) return ''; var m = String(value).match(/^(\d{2})\/(\d{2})\/(\d{4}) (\d{2}):(\d{2})$/); return m ? `${m[3]}-${m[2]}-${m[1]}T${m[4]}:${m[5]}` : ''; }
+    function apiTime(value) { return value ? value.replace('T', ' ') : ''; }
+    function adminPost(payload) { return $.post('/api/producao/editar-execucao.php', Object.assign({ execucao_id: runId }, payload)); }
     $('#detalhe-titulo').html(`<h1 class="h2 mb-1">${esc(run.turno_nome)}</h1><p class="text-secondary mb-0">${esc(data.fabrica_nome)} · Execução ${esc(run.inicio_formatado)}</p>`);
     $('#turno-nome').text(run.turno_nome); $('#turno-gerente').text('Gerente: ' + run.gerente_nome);
     $('#turno-status').addClass(status[1]).text(status[0]);
     $('#turno-horarios').text(`Início: ${run.inicio_formatado}${run.fim_formatado ? ' · Fim: ' + run.fim_formatado : ' · Em andamento'}`);
+    $('#edit-inicio').val(localInput(run.inicio_formatado));
+    var pauses = data.eventos.filter(function(e){return e.tipo==='pausa'||e.tipo==='retorno';}).sort(function(a,b){return a.ocorrido_em.localeCompare(b.ocorrido_em);});
+    var pause = pauses.find(function(e){return e.tipo==='pausa';}), resume = pauses.find(function(e){return e.tipo==='retorno';});
+    $('#edit-almoco-inicio').val(pause ? localInput(pause.ocorrido_em) : ''); $('#edit-almoco-fim').val(resume ? localInput(resume.ocorrido_em) : '');
+    $('#edit-equipe').html(data.pessoas_disponiveis.map(function(p){var selected=data.equipe.some(function(e){return Number(e.id)===Number(p.id);});return `<option value="${Number(p.id)}" ${selected?'selected':''}>${esc(p.nome)}</option>`;}).join(''));
+    $('#form-horarios').on('submit',function(e){e.preventDefault();adminPost({acao:'horarios',inicio:apiTime($('#edit-inicio').val()),almoco_inicio:apiTime($('#edit-almoco-inicio').val()),almoco_fim:apiTime($('#edit-almoco-fim').val())}).done(function(){location.reload();}).fail(function(x){$('#admin-edicao-msg').text(x.responseJSON?.message||'Could not save times.').addClass('text-danger');});});
+    $('#form-equipe').on('submit',function(e){e.preventDefault();adminPost({acao:'equipe',pessoa_ids:$('#edit-equipe').val()||[]}).done(function(){location.reload();}).fail(function(x){$('#admin-edicao-msg').text(x.responseJSON?.message||'Could not save workers.').addClass('text-danger');});});
     $('#turno-equipe').text(data.equipe.length ? data.equipe.map(function (p) { return p.nome; }).join(' · ') : 'Equipe não informada');
     $('#lista-presencas').html((data.presencas||[]).length ? data.presencas.map(function (presence) { return `<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 border-bottom py-2"><span><strong>${esc(presence.nome)}</strong> · ${presence.inicio ? esc(presence.inicio) : 'Confirmada durante a pausa'}${presence.fim ? ' – ' + esc(presence.fim) : ' · presente'}</span>${presence.foto_url ? `<button class="btn btn-link p-0" type="button" data-foto-url="${esc(presence.foto_url)}" data-foto-titulo="Foto da confirmação de ${esc(presence.nome)}">Ver foto da confirmação</button>` : '<span class="small text-secondary">Sem foto registrada</span>'}</div>`; }).join('') : '<p class="text-secondary mb-0">Nenhuma presença registrada.</p>');
     $('#total-pacotes').text(quantidade(data.pacotes_total));
@@ -57,6 +68,11 @@
     $('#ritmo-hora').text(quantidade(data.ritmo_pacotes_hora) + ' pacotes');
     $('#total-insumos').html(`<div>Concentrado: <strong>${quantidade(data.insumos.concentrado_g)} g</strong></div><div>Bobina: <strong>${quantidade(data.insumos.bobina_g)} g</strong></div>`);
     $('#lista-produtos').html(data.produtos.length ? `<ul class="list-group list-group-flush">${data.produtos.map(function (p) { return `<li class="list-group-item d-flex justify-content-between gap-3 px-0"><span>${esc(p.produto_nome)}</span><strong>${quantidade(p.quantidade)}</strong></li>`; }).join('')}</ul>` : '<p class="text-secondary mb-0">Nenhum pacote produzido nesta execução.</p>');
+    $('#manual-produto').html((data.carrinhos||[]).map(function(c){return `<option value="${c.id}">${esc(c.produto_nome)}</option>`;}).join(''));
+    function renderCarts(){ $('#lista-carrinhos').html((data.carrinhos||[]).length?data.carrinhos.map(function(c){return `<form class="cart-quantity row g-2 align-items-end border-bottom py-2" data-id="${c.id}"><div class="col-6"><span class="fw-semibold">${esc(c.produto_nome)}</span></div><div class="col-3"><label class="form-label small">Packages</label><input class="form-control form-control-sm" type="number" min="1" step="1" value="${c.quantidade}" required></div><div class="col-3 d-grid"><button class="btn btn-sm btn-outline-primary">Save quantity</button></div></form>`;}).join(''):'<p class="text-secondary mb-0">No cart entries in this shift yet.</p>'); }
+    renderCarts();
+    $('#lista-carrinhos').on('submit','.cart-quantity',function(e){e.preventDefault();var form=$(this);adminPost({acao:'carrinho_quantidade',movimento_id:Number(form.data('id')),quantidade:form.find('input').val()}).done(function(){location.reload();}).fail(function(x){$('#carrinho-msg').text(x.responseJSON?.message||'Could not save quantity.').addClass('text-danger');});});
+    $('#form-carrinho-manual').on('submit',function(e){e.preventDefault();adminPost({acao:'carrinho_manual',movimento_id:Number($('#manual-produto').val()),quantidade:$('#manual-quantidade').val()}).done(function(){location.reload();}).fail(function(x){$('#carrinho-msg').text(x.responseJSON?.message||'Could not add cart.').addClass('text-danger');});});
     var events = Array.isArray(data.eventos) ? data.eventos : [];
     var eventTypes = Array.from(new Set(events.map(function (event) { return event.tipo; })));
     $('#filtro-tipos-eventos').html(eventTypes.map(function (type, index) {
@@ -71,11 +87,15 @@
       $('#lista-eventos').html(visible.map(function (event) {
         var meta = tipoEvento(event.tipo);
         var detail = event.produto_nome ? `${quantidade(event.quantidade)} · ${event.produto_nome}` : event.detalhes || '';
-        return `<article class="event-line" style="--ponto:${meta[1]}"><div class="d-flex flex-wrap justify-content-between gap-2"><div><span class="event-type-dot" style="--ponto:${meta[1]}" aria-hidden="true"></span><span class="visually-hidden">${esc(meta[0])}: </span><strong>${esc(event.titulo)}</strong>${event.automatico ? ' <span class="badge text-bg-secondary">automático</span>' : ''}<div class="small text-secondary mt-1">${esc(meta[0])}</div></div><time class="small text-nowrap text-secondary">${esc(event.ocorrido_em)}</time></div>${detail ? `<div class="small text-secondary mt-1">${esc(detail)}</div>` : ''}${event.foto_url ? `<button class="btn btn-link btn-sm px-0" type="button" data-foto-url="${esc(event.foto_url)}" data-foto-titulo="${esc(event.titulo)}">Ver foto</button>` : '<div class="small text-secondary">Sem foto registrada</div>'}</article>`;
+        var editable = !event.automatico && !event.movimento_id;
+        return `<article class="event-line" style="--ponto:${meta[1]}"><div class="d-flex flex-wrap justify-content-between gap-2"><div><span class="event-type-dot" style="--ponto:${meta[1]}" aria-hidden="true"></span><span class="visually-hidden">${esc(meta[0])}: </span><strong>${esc(event.titulo)}</strong>${event.automatico ? ' <span class="badge text-bg-secondary">automático</span>' : ''}<div class="small text-secondary mt-1">${esc(meta[0])}</div></div><div><time class="small text-nowrap text-secondary">${esc(event.ocorrido_em)}</time>${editable ? ` <button class="btn btn-sm btn-outline-secondary edit-event" data-id="${event.id}" type="button">Edit</button> <button class="btn btn-sm btn-outline-danger delete-event" data-id="${event.id}" type="button">Delete</button>` : ''}</div></div>${detail ? `<div class="small text-secondary mt-1">${esc(detail)}</div>` : ''}${event.foto_url ? `<button class="btn btn-link btn-sm px-0" type="button" data-foto-url="${esc(event.foto_url)}" data-foto-titulo="${esc(event.titulo)}">Ver foto</button>` : '<div class="small text-secondary">Sem foto registrada</div>'}</article>`;
       }).join(''));
     }
     $('#filtro-tipos-eventos').on('change', '.filtro-tipo-evento', renderEvents);
     $('#limpar-filtro-eventos').on('click', function () { $('.filtro-tipo-evento').prop('checked', true); renderEvents(); });
+    $('#novo-evento').on('click',function(){var title=prompt('Event title');if(!title)return;var when=prompt('Date and time (YYYY-MM-DD HH:MM)',run.inicio.replace(/:\d{2}$/,''));if(!when)return;adminPost({acao:'evento',tipo:'aviso',titulo:title,detalhes:'',ocorrido_em:when}).done(function(){location.reload();}).fail(function(x){alert(x.responseJSON?.message||'Could not add event.');});});
+    $('#lista-eventos').on('click','.edit-event',function(){var event=events.find(function(e){return e.id===Number($(this).data('id'));}.bind(this));if(!event)return;var title=prompt('Event title',event.titulo);if(!title)return;var when=prompt('Date and time (YYYY-MM-DD HH:MM)',event.ocorrido_em.replace(/^(\d{2})\/(\d{2})\/(\d{4}) (.*)$/,'$3-$2-$1 $4'));if(!when)return;adminPost({acao:'evento',id:event.id,tipo:event.tipo,titulo:title,detalhes:event.detalhes||'',ocorrido_em:when}).done(function(){location.reload();}).fail(function(x){alert(x.responseJSON?.message||'Could not update event.');});});
+    $('#lista-eventos').on('click','.delete-event',function(){if(!confirm('Delete this event?'))return;adminPost({acao:'excluir_evento',id:Number($(this).data('id'))}).done(function(){location.reload();}).fail(function(x){alert(x.responseJSON?.message||'Could not delete event.');});});
     renderEvents();
     $('#analise-detalhe').removeClass('d-none');
   }).fail(function (xhr) { erro(xhr.responseJSON && xhr.responseJSON.message || 'Execução não encontrada ou indisponível para esta fábrica.'); });
