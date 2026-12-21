@@ -63,17 +63,17 @@ $execucao['id'] = (int) $execucao['id'];
 $execucao['inicio_formatado'] = analiseFormatoData($execucao['inicio'], $timezone);
 $execucao['fim_formatado'] = analiseFormatoData($execucao['fim'], $timezone);
 
-$stmt = $conn->prepare('SELECT DISTINCT p.id,p.nome FROM producao_pessoas p WHERE p.id IN (
-  SELECT pessoa_id FROM producao_execucao_presencas WHERE execucao_id=?
-  UNION SELECT pessoa_id FROM producao_execucao_pessoas WHERE execucao_id=? AND presente=1
-) ORDER BY p.nome');
-$stmt->bind_param('ii', $id, $id); $stmt->execute();
+$stmt = $conn->prepare('SELECT p.id,p.nome FROM producao_execucao_pessoas ep JOIN producao_pessoas p ON p.id=ep.pessoa_id WHERE ep.execucao_id=? AND ep.presente=1 ORDER BY p.nome');
+$stmt->bind_param('i', $id); $stmt->execute();
 $equipe = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 $stmt = $conn->prepare('SELECT pr.id,pr.pessoa_id,p.nome,pr.inicio,pr.fim,pr.caminho_foto FROM producao_execucao_presencas pr JOIN producao_pessoas p ON p.id=pr.pessoa_id WHERE pr.execucao_id=? ORDER BY pr.inicio,pr.id');
 $stmt->bind_param('i', $id); $stmt->execute();
 $presencas = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 foreach ($presencas as &$presenca) { $presenca['foto_url'] = $presenca['caminho_foto'] ? '/api/producao/foto-presenca.php?id='.(int)$presenca['id'] : null; unset($presenca['caminho_foto']); }
 unset($presenca);
+$stmt = $conn->prepare('SELECT id,nome FROM producao_pessoas WHERE fabrica_id=? AND ativo=1 ORDER BY nome');
+$stmt->bind_param('i', $fabricaId); $stmt->execute();
+$pessoasDisponiveis = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
 $stmt = $conn->prepare("SELECT produto_id,produto_nome,SUM(quantidade) quantidade FROM estoque_movimentos WHERE execucao_id=? AND operacao='entrada_carrinho' GROUP BY produto_id,produto_nome ORDER BY produto_nome");
 $stmt->bind_param('i', $id); $stmt->execute();
@@ -81,6 +81,10 @@ $produtos = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 $totalPacotes = 0;
 foreach ($produtos as &$produto) { $produto['quantidade'] = (float) $produto['quantidade']; $totalPacotes += $produto['quantidade']; }
 unset($produto);
+$stmt = $conn->prepare("SELECT id,marca_id,produto_id,produto_nome,quantidade,cor_produto,registrado_em FROM estoque_movimentos WHERE execucao_id=? AND operacao='entrada_carrinho' ORDER BY registrado_em,id");
+$stmt->bind_param('i', $id); $stmt->execute(); $carrinhos = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+foreach ($carrinhos as &$carrinho) { $carrinho['id']=(int)$carrinho['id']; $carrinho['marca_id']=(int)$carrinho['marca_id']; $carrinho['quantidade']=(float)$carrinho['quantidade']; }
+unset($carrinho);
 $contagemEquipe = count($equipe);
 $stmt = $conn->prepare('SELECT pacotes_por_hora FROM producao_metas WHERE fabrica_id=? AND colaboradores=? LIMIT 1');
 $stmt->bind_param('ii', $fabricaId, $contagemEquipe); $stmt->execute();
@@ -107,7 +111,7 @@ $stmt->bind_param('i', $id); $stmt->execute();
 $insumos = ['concentrado_g' => 0, 'bobina_g' => 0];
 foreach ($stmt->get_result()->fetch_all(MYSQLI_ASSOC) as $linha) $insumos[$linha['operacao'] === 'saida_concentrado' ? 'concentrado_g' : 'bobina_g'] = (float) $linha['quantidade'];
 
-$stmt = $conn->prepare("SELECT e.id,e.tipo,e.titulo,e.detalhes,e.ocorrido_em,e.automatico,m.operacao,m.quantidade,m.produto_nome,m.marca_id,m.foto_carrinho,
+$stmt = $conn->prepare("SELECT e.id,e.movimento_id,e.tipo,e.titulo,e.detalhes,e.ocorrido_em,e.automatico,m.operacao,m.quantidade,m.produto_nome,m.marca_id,m.foto_carrinho,
   COALESCE(IF(m.foto_carrinho IS NULL,NULL,CONCAT('/api/estoque/foto?id=',m.id)),IF(pv.caminho_foto IS NULL,NULL,CONCAT('/api/producao/foto-validade.php?id=',pv.id))) foto_url
   FROM producao_eventos e LEFT JOIN estoque_movimentos m ON m.id=e.movimento_id LEFT JOIN producao_fotos_validade pv ON pv.evento_id=e.id
   WHERE e.execucao_id=? ORDER BY e.ocorrido_em DESC,e.id DESC");
@@ -115,13 +119,14 @@ $stmt->bind_param('i', $id); $stmt->execute();
 $eventos = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 foreach ($eventos as &$evento) {
   $evento['id'] = (int) $evento['id']; $evento['automatico'] = (bool) $evento['automatico'];
+  $evento['movimento_id'] = $evento['movimento_id'] === null ? null : (int)$evento['movimento_id'];
   $evento['quantidade'] = $evento['quantidade'] === null ? null : (float) $evento['quantidade'];
   $evento['ocorrido_em'] = analiseFormatoData($evento['ocorrido_em'], $timezone);
   unset($evento['foto_carrinho']);
 }
 unset($evento);
 
-send(['status' => 200, 'fabrica_nome' => $fabrica['nome'], 'execucao' => $execucao, 'equipe' => $equipe, 'presencas' => $presencas,
-  'equipe_total' => $contagemEquipe, 'pacotes_total' => $totalPacotes, 'produtos' => $produtos,
+send(['status' => 200, 'fabrica_nome' => $fabrica['nome'], 'execucao' => $execucao, 'equipe' => $equipe, 'presencas' => $presencas, 'pessoas_disponiveis' => $pessoasDisponiveis,
+  'equipe_total' => $contagemEquipe, 'pacotes_total' => $totalPacotes, 'produtos' => $produtos, 'carrinhos' => $carrinhos,
   'meta_pacotes_hora' => $metaHora, 'ritmo_pacotes_hora' => $ritmo, 'insumos' => $insumos, 'eventos' => $eventos]);
 ?>
