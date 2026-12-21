@@ -9,6 +9,27 @@
     return new Intl.NumberFormat('pt-BR', { maximumFractionDigits: digits == null ? 0 : digits }).format(value);
   }
 
+  function formatConcentrateDate(value) {
+    var match = String(value == null ? '' : value).match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}):(\d{2}))?/);
+    if (!match) return value == null ? '' : String(value);
+
+    var recorded = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+    if (recorded.getFullYear() !== Number(match[1]) || recorded.getMonth() !== Number(match[2]) - 1 || recorded.getDate() !== Number(match[3])) {
+      return String(value);
+    }
+    var today = new Date();
+    var recordedDay = Date.UTC(recorded.getFullYear(), recorded.getMonth(), recorded.getDate());
+    var todayDay = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+    var daysAgo = Math.round((todayDay - recordedDay) / 86400000);
+
+    if (daysAgo === 0) return 'Hoje';
+    if (daysAgo === 1) return 'Ontem';
+    if (daysAgo > 1 && daysAgo <= 7) {
+      return new Intl.DateTimeFormat('pt-BR', { weekday: 'long' }).format(recorded);
+    }
+    return match[1] + '-' + match[2] + '-' + match[3];
+  }
+
   function showMessage(message) {
     $('#dashboard-message').removeClass('d-none alert-success').addClass('alert-danger').text(message);
   }
@@ -39,7 +60,7 @@
 
   function renderShift(shift, latest) {
     var concentrate = latest
-      ? '<div class="dashboard-concentrate"><span class="dashboard-concentrate-label">Última saída de concentrado</span><span class="dashboard-concentrate-value">' + escapeHtml(latest.produto_nome || 'Produto sem nome') + ' · ' + formatNumber(Number(latest.quantidade), 3) + ' · ' + escapeHtml(latest.registrado_em) + '</span></div>'
+      ? '<div class="dashboard-concentrate"><span class="dashboard-concentrate-label">Última saída de concentrado</span><span class="dashboard-concentrate-value">' + escapeHtml(latest.produto_nome || 'Produto sem nome') + ' · ' + formatNumber(Number(latest.quantidade), 3) + ' · ' + escapeHtml(formatConcentrateDate(latest.registrado_em)) + '</span></div>'
       : '<div class="dashboard-concentrate"><span class="dashboard-concentrate-label">Última saída de concentrado</span><span class="dashboard-concentrate-value">Nenhuma saída registrada.</span></div>';
     if (!shift) {
       $('#shift-live').addClass('d-none');
