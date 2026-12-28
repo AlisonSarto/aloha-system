@@ -6,6 +6,15 @@ body{background:#f4f6f8}.manager-clock{display:flex;align-items:center;justify-c
 <style>
 .camera-fullscreen.camera-live>section{position:absolute;inset:0;width:auto!important;max-width:none;background:#101214;color:#fff;border:0;border-radius:0!important;box-shadow:none!important}.camera-fullscreen.camera-live .card-body{position:relative;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:.65rem;height:100%;overflow:auto;padding:max(1rem,env(safe-area-inset-top)) max(1rem,env(safe-area-inset-right)) max(1rem,env(safe-area-inset-bottom)) max(1rem,env(safe-area-inset-left))!important}.camera-fullscreen.camera-live video{position:absolute;inset:0;width:100%;height:100%;max-height:none!important;object-fit:contain;border-radius:0!important;background:#101214}.camera-fullscreen.camera-live .card-body>*:not(video){position:relative;z-index:1}.camera-fullscreen.camera-live #presenca-foto-previa,.camera-fullscreen.camera-live #validade-previa{align-self:center;max-width:100%;max-height:calc(100vh - 14rem)!important;object-fit:contain}.camera-fullscreen.camera-live .card-body>h2,.camera-fullscreen.camera-live .card-body>p,.camera-fullscreen.camera-live .card-body>div,.camera-fullscreen.camera-live .card-body>.d-grid{background:#101214cc;border-radius:.5rem;padding:.65rem}.camera-fullscreen.camera-live .card-body>.d-grid{margin-top:auto}.camera-fullscreen.camera-live .card-body h2,.camera-fullscreen.camera-live .card-body p,.camera-fullscreen.camera-live .card-body .text-secondary{color:#fff!important}
 </style>
+<style>
+#validade-tela.camera-live .card-body{display:grid;grid-template-rows:minmax(0,1fr) auto;overflow:hidden}
+#validade-tela.camera-live .card-body>.text-warning,#validade-tela.camera-live .card-body>p,#validade-tela.camera-live #validade-horario,#validade-tela.camera-live #validade-contagem{display:none!important}
+#validade-tela.camera-live #validade-titulo{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+#validade-tela.camera-live #validade-camera-preview{position:relative;inset:auto;grid-row:1;width:100%;height:100%;min-height:0;object-position:top center}
+#validade-tela.camera-live #validade-previa{grid-row:1;align-self:stretch;width:100%;height:100%;max-height:none!important}
+#validade-tela.camera-live #validade-erro{position:absolute;z-index:2;top:1rem;left:1rem;right:1rem}
+#validade-tela.camera-live .card-body>.d-grid{grid-row:2;margin-top:0}
+</style>
 <link rel="stylesheet" href="/assets/css/design-system.css?v=20261219-3">
 </head><body><main class="container-fluid px-3 px-lg-4 py-3">
 <div class="manager-clock" role="group" aria-label="Horário atual"><span class="manager-clock-label">HORÁRIO ATUAL</span><time class="manager-clock-time" id="manager-clock" aria-live="off"></time></div>
