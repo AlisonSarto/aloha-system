@@ -11,6 +11,7 @@ $(function() {
       $.post('/api/fabricas/context', { fabrica_id: this.value }).done(function(){carregarAdmin();if(hasObjectives)carregarObjetivosAdmin();});
     });
     carregarAdmin();
+    window.setInterval(carregarAdmin, 60000);
     if(hasObjectives)carregarObjetivosAdmin();
   });
   $('#form-objetivo').on('submit', function(event) { event.preventDefault(); salvarObjetivoAdmin(); });
@@ -110,6 +111,15 @@ function salvarAdmin(data) {
   });
 }
 function desenharAdmin() {
+  if ($('#lista-execucoes-ativas').length) {
+    var activeRuns = adminProducao.execucoes_ativas || [];
+    $('#producao-ativa-admin').toggleClass('d-none', activeRuns.length === 0);
+    $('#lista-execucoes-ativas').html(activeRuns.map(function(run) {
+      var estimate = `${Number(run.estimativa_producao || 0).toLocaleString('pt-BR')} pacotes`;
+      var rate = `${Number(run.frequencia_real || 0).toLocaleString('pt-BR')} pacotes/hora`;
+      return `<div class="col-12 col-md-6 col-xl-4"><article class="border rounded p-3 h-100"><div class="small text-secondary">${escAdmin(run.gerente_nome)} · ${run.status === 'pausa' ? 'Em pausa' : 'Em produção'}</div><h3 class="h5 mb-2">${escAdmin(run.turno_nome)}</h3><div class="small text-secondary">${escAdmin(run.presentes)} colaboradores · Frequência real: ${rate}</div><div class="mt-2">Produzido: <strong>${Number(run.produzido || 0).toLocaleString('pt-BR')} pacotes</strong></div><div class="fs-4 fw-bold mt-2">${estimate}</div><div class="small text-secondary">Frequência real × horas trabalhadas, descontado o almoço</div></article></div>`;
+    }).join(''));
+  }
   $('#lista-metas').html((adminProducao.metas || []).map(function(meta) {
     return `<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 border-bottom py-2"><span><strong>${escAdmin(meta.colaboradores)} colaboradores</strong> · ${Number(meta.pacotes_por_hora).toLocaleString('pt-BR')} pacotes/hora</span><button type="button" class="btn btn-sm btn-outline-danger excluir-meta" data-id="${meta.id}">Remover</button></div>`;
   }).join('') || '<span class="text-secondary">Nenhuma meta cadastrada.</span>');
