@@ -17,6 +17,7 @@ $(document).ready(function() {
     $('#quantidade-estoque').val($(this).data('gramas')).trigger('input').trigger('focus');
   });
   $('#abrir-camera-carrinho').on('click', iniciarCameraCarrinho);
+  $('#fechar-camera-carrinho').on('click', fecharCameraCarrinho);
   $('#capturar-foto-carrinho').on('click', capturarFotoCarrinho);
   $('#refazer-foto-carrinho').on('click', function() {
     fotoCapturadaCarrinho = null;
@@ -71,8 +72,15 @@ function mensagemErroEstoque(xhr, fallback) {
 function pararCameraCarrinho() {
   if (cameraCarrinhoStream) cameraCarrinhoStream.getTracks().forEach(function(track) { track.stop(); });
   cameraCarrinhoStream = null;
-  $('#camera-carrinho').addClass('d-none').get(0).srcObject = null;
-  $('#capturar-foto-carrinho').addClass('d-none');
+  var video = $('#camera-carrinho').get(0);
+  if (video) { video.pause(); video.srcObject = null; }
+}
+
+function fecharCameraCarrinho() {
+  pararCameraCarrinho();
+  $('#camera-carrinho-dialog').addClass('d-none');
+  $('#erro-camera-carrinho-fullscreen').addClass('d-none').text('');
+  $('#abrir-camera-carrinho').trigger('focus');
 }
 
 function iniciarCameraCarrinho() {
@@ -87,13 +95,13 @@ function iniciarCameraCarrinho() {
     return;
   }
   pararCameraCarrinho();
+  $('#camera-carrinho-dialog').removeClass('d-none');
+  $('#erro-camera-carrinho-fullscreen').addClass('d-none').text('');
   navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }).then(function(stream) {
     cameraCarrinhoStream = stream;
     video.srcObject = stream;
-    $('#camera-carrinho').removeClass('d-none');
-    $('#capturar-foto-carrinho').removeClass('d-none');
     video.play().catch(function() {
-      $('#erro-camera-carrinho').text('A câmera foi autorizada, mas a prévia não iniciou. Toque em “Abrir câmera” novamente.');
+      $('#erro-camera-carrinho-fullscreen').removeClass('d-none').text('A câmera foi autorizada, mas a prévia não iniciou. Tente novamente.');
     });
   }).catch(function(erro) {
     var mensagens = {
@@ -102,14 +110,14 @@ function iniciarCameraCarrinho() {
       NotReadableError: 'A câmera está sendo usada por outro aplicativo. Feche-o e tente novamente.',
       OverconstrainedError: 'Não foi possível usar a câmera traseira. Verifique a câmera do dispositivo e tente novamente.'
     };
-    $('#erro-camera-carrinho').text(mensagens[erro && erro.name] || 'Não foi possível abrir a câmera. Verifique a permissão de câmera do navegador e tente novamente.');
+    $('#erro-camera-carrinho-fullscreen').removeClass('d-none').text(mensagens[erro && erro.name] || 'Não foi possível abrir a câmera. Verifique a permissão de câmera do navegador e tente novamente.');
   });
 }
 
 function capturarFotoCarrinho() {
   var video = $('#camera-carrinho').get(0);
   if (!cameraCarrinhoStream || !video.videoWidth) {
-    $('#erro-camera-carrinho').text('A câmera ainda está sendo preparada. Tente novamente em instantes.');
+    $('#erro-camera-carrinho-fullscreen').removeClass('d-none').text('A câmera ainda está sendo preparada. Tente novamente em instantes.');
     return;
   }
   var canvas = $('#captura-carrinho').get(0);
@@ -118,14 +126,14 @@ function capturarFotoCarrinho() {
   canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
   canvas.toBlob(function(blob) {
     if (!blob) {
-      $('#erro-camera-carrinho').text('Não foi possível capturar a foto. Tente novamente.');
+      $('#erro-camera-carrinho-fullscreen').removeClass('d-none').text('Não foi possível capturar a foto. Tente novamente.');
       return;
     }
     fotoCapturadaCarrinho = new File([blob], 'carrinho.jpg', { type: 'image/jpeg' });
     $('#previa-foto-carrinho').attr('src', URL.createObjectURL(blob)).removeClass('d-none');
     $('#refazer-foto-carrinho').removeClass('d-none');
     $('#erro-camera-carrinho').text('');
-    pararCameraCarrinho();
+    fecharCameraCarrinho();
   }, 'image/jpeg', 0.9);
 }
 

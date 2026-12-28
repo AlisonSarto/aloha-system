@@ -60,11 +60,9 @@
                 <div class="form-label">Foto do carrinho <span class="text-danger">*</span></div>
                 <div class="d-flex flex-wrap gap-2">
                   <button class="btn btn-outline-primary" id="abrir-camera-carrinho" type="button"><i class="fas fa-camera me-1" aria-hidden="true"></i>Abrir câmera</button>
-                  <button class="btn btn-primary d-none" id="capturar-foto-carrinho" type="button"><i class="fas fa-camera me-1" aria-hidden="true"></i>Tirar foto</button>
                   <button class="btn btn-outline-secondary d-none" id="refazer-foto-carrinho" type="button">Tirar outra</button>
                 </div>
                 <div class="form-text">A foto deve ser tirada agora pela câmera. Não é possível enviar uma imagem da galeria.</div>
-                <video id="camera-carrinho" class="img-fluid rounded mt-2 d-none" autoplay playsinline aria-label="Prévia da câmera"></video>
                 <canvas id="captura-carrinho" class="d-none"></canvas>
                 <img id="previa-foto-carrinho" class="img-fluid rounded mt-2 d-none" alt="Foto capturada do carrinho" style="max-height: 240px">
                 <div id="erro-camera-carrinho" class="small text-danger mt-2" role="alert"></div>
@@ -95,9 +93,18 @@
       </div>
     </section>
   </main>
-  <script src="/libs/bootstrap/bootstrap.js"></script>
+<div id="camera-carrinho-dialog" class="camera-capture d-none" role="dialog" aria-modal="true" aria-labelledby="camera-carrinho-title">
+  <video id="camera-carrinho" autoplay playsinline muted aria-label="Prévia da câmera"></video>
+  <div class="camera-capture-toolbar"><h2 id="camera-carrinho-title" class="h5 mb-0">Foto do carrinho</h2><button id="fechar-camera-carrinho" class="btn btn-outline-light" type="button">Cancelar</button></div>
+  <div id="erro-camera-carrinho-fullscreen" class="camera-capture-error d-none" role="alert"></div>
+  <button class="camera-capture-shutter" id="capturar-foto-carrinho" type="button" aria-label="Tirar foto"><i class="fas fa-camera" aria-hidden="true"></i><span class="visually-hidden">Tirar foto</span></button>
+</div>
+<style>
+.camera-capture{position:fixed;inset:0;z-index:2200;display:grid;grid-template-rows:auto 1fr auto;gap:1rem;padding:max(1rem,env(safe-area-inset-top)) max(1rem,env(safe-area-inset-right)) max(1rem,env(safe-area-inset-bottom)) max(1rem,env(safe-area-inset-left));background:#101214;color:#fff}.camera-capture video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#101214}.camera-capture-toolbar,.camera-capture-error,.camera-capture-shutter{position:relative;z-index:1}.camera-capture-toolbar{display:flex;align-items:center;justify-content:space-between;gap:1rem}.camera-capture-toolbar h2{color:#fff}.camera-capture-error{align-self:center;justify-self:center;max-width:32rem;padding:1rem;border-radius:.5rem;background:#842029;color:#fff}.camera-capture-shutter{align-self:end;justify-self:center;width:4.5rem;height:4.5rem;border:4px solid #fff;border-radius:50%;background:#fff;color:#212529;box-shadow:0 0 0 3px #0008;font-size:1.5rem}
+</style>
+<script src="/libs/bootstrap/bootstrap.js"></script>
   <script src="/libs/jquery/jquery.js"></script>
   <script src="/libs/font-aweresome/font-aweresome.js"></script>
-  <script src="./assets/js/movimento.js?v=20261219-1"></script>
+  <script src="./assets/js/movimento.js?v=20261228-1"></script>
 </body>
 </html>
