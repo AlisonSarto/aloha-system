@@ -6,6 +6,7 @@ var produtoSelecionadoEstoque = null;
 var carregandoProdutosEstoque = false;
 var fotoCapturadaCarrinho = null;
 var cameraCarrinhoStream = null;
+var cameraCarrinhoRequest = 0;
 var sugestaoConcentrado = new URLSearchParams(window.location.search);
 
 $(document).ready(function() {
@@ -70,6 +71,7 @@ function mensagemErroEstoque(xhr, fallback) {
 }
 
 function pararCameraCarrinho() {
+  cameraCarrinhoRequest++;
   if (cameraCarrinhoStream) cameraCarrinhoStream.getTracks().forEach(function(track) { track.stop(); });
   cameraCarrinhoStream = null;
   var video = $('#camera-carrinho').get(0);
@@ -97,13 +99,19 @@ function iniciarCameraCarrinho() {
   pararCameraCarrinho();
   $('#camera-carrinho-dialog').removeClass('d-none');
   $('#erro-camera-carrinho-fullscreen').addClass('d-none').text('');
+  var request = ++cameraCarrinhoRequest;
   navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }).then(function(stream) {
+    if (request !== cameraCarrinhoRequest || $('#camera-carrinho-dialog').hasClass('d-none')) {
+      stream.getTracks().forEach(function(track) { track.stop(); });
+      return;
+    }
     cameraCarrinhoStream = stream;
     video.srcObject = stream;
     video.play().catch(function() {
       $('#erro-camera-carrinho-fullscreen').removeClass('d-none').text('A câmera foi autorizada, mas a prévia não iniciou. Tente novamente.');
     });
   }).catch(function(erro) {
+    if (request !== cameraCarrinhoRequest || $('#camera-carrinho-dialog').hasClass('d-none')) return;
     var mensagens = {
       NotAllowedError: 'Acesso à câmera negado. Autorize a câmera nas permissões do navegador e tente novamente.',
       NotFoundError: 'Nenhuma câmera foi encontrada neste dispositivo.',
