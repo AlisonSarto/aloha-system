@@ -115,9 +115,9 @@ function desenharAdmin() {
     var activeRuns = adminProducao.execucoes_ativas || [];
     $('#producao-ativa-admin').toggleClass('d-none', activeRuns.length === 0);
     $('#lista-execucoes-ativas').html(activeRuns.map(function(run) {
-      var estimate = run.estimativa_producao === null ? 'Meta não configurada para esta equipe' : `${Number(run.estimativa_producao).toLocaleString('pt-BR')} pacotes`;
-      var rate = run.meta_equipe === null ? 'Sem meta por hora' : `${Number(run.meta_equipe).toLocaleString('pt-BR')} pacotes/hora`;
-      return `<div class="col-12 col-md-6 col-xl-4"><article class="border rounded p-3 h-100"><div class="small text-secondary">${escAdmin(run.gerente_nome)} · ${run.status === 'pausa' ? 'Em pausa' : 'Em produção'}</div><h3 class="h5 mb-2">${escAdmin(run.turno_nome)}</h3><div class="small text-secondary">${escAdmin(run.presentes)} colaboradores · ${rate}</div><div class="mt-2">Produzido: <strong>${Number(run.produzido || 0).toLocaleString('pt-BR')} pacotes</strong></div><div class="fs-4 fw-bold mt-2">${estimate}</div><div class="small text-secondary">Estimativa de produção no turno</div></article></div>`;
+      var estimate = `${Number(run.estimativa_producao || 0).toLocaleString('pt-BR')} pacotes`;
+      var rate = `${Number(run.frequencia_real || 0).toLocaleString('pt-BR')} pacotes/hora`;
+      return `<div class="col-12 col-md-6 col-xl-4"><article class="border rounded p-3 h-100"><div class="small text-secondary">${escAdmin(run.gerente_nome)} · ${run.status === 'pausa' ? 'Em pausa' : 'Em produção'}</div><h3 class="h5 mb-2">${escAdmin(run.turno_nome)}</h3><div class="small text-secondary">${escAdmin(run.presentes)} colaboradores · Frequência real: ${rate}</div><div class="mt-2">Produzido: <strong>${Number(run.produzido || 0).toLocaleString('pt-BR')} pacotes</strong></div><div class="fs-4 fw-bold mt-2">${estimate}</div><div class="small text-secondary">Frequência real × horas trabalhadas, descontado o almoço</div></article></div>`;
     }).join(''));
   }
   $('#lista-metas').html((adminProducao.metas || []).map(function(meta) {
