@@ -188,18 +188,7 @@ function indicadoresConfirmacaoCarrinho(painel) {
   </section>`;
 }
 
-function mostrarResultadoMovimentoEstoque(sucesso, mensagem, avisoConcentrado, itensExecucao, painel) {
-  if (sucesso && avisoConcentrado) {
-    var itensHtml = (itensExecucao || []).map(function(item) {
-      var tipo = item.operacao === 'entrada_carrinho' ? 'Pacote' : (item.operacao === 'saida_concentrado' ? 'Concentrado' : 'Bobina');
-      var quantidade = Number(item.quantidade).toLocaleString('pt-BR');
-      return `<li><strong>${tipo}:</strong> ${escaparEstoque(item.produto_nome)} · ${escaparEstoque(item.marca_nome)} · ${quantidade}</li>`;
-    }).join('');
-    var urlConcentrado = '/app/?estoque/saida-concentrado?sugestao_marca_id=' + encodeURIComponent(avisoConcentrado.marca_id)
-      + '&sugestao_sabor=' + encodeURIComponent(avisoConcentrado.pacote_nome);
-    $('body').html(`<main class="container-fluid min-vh-100 bg-success text-white d-flex flex-column justify-content-center align-items-center text-center p-4"><i class="fas fa-check-circle display-1 mb-3" aria-hidden="true"></i><h1 class="h2 text-white">Entrada registrada</h1><p class="fs-5">${escaparEstoque(mensagem)}</p>${indicadoresConfirmacaoCarrinho(painel)}<section class="alert alert-warning text-start shadow-lg p-4 mt-3" style="width:min(760px,96vw)" role="alertdialog" aria-modal="true" aria-labelledby="aviso-concentrado-titulo"><h2 class="h3" id="aviso-concentrado-titulo">${escaparEstoque(avisoConcentrado.titulo)}</h2><p>${escaparEstoque(avisoConcentrado.mensagem)}</p><p class="mb-3"><strong>Pacote:</strong> ${escaparEstoque(avisoConcentrado.pacote_nome)} · ${escaparEstoque(avisoConcentrado.marca_nome)}</p><div class="d-grid gap-2"><button class="btn btn-outline-dark btn-lg" type="button" data-bs-toggle="collapse" data-bs-target="#itens-lancados-alerta" aria-expanded="false">Conferir itens lançados nesta produção</button><a class="btn btn-primary btn-lg" href="${urlConcentrado}" target="_top">Lançar concentrado de ${escaparEstoque(avisoConcentrado.pacote_nome)} · ${escaparEstoque(avisoConcentrado.marca_nome)}</a><button class="btn btn-outline-secondary btn-lg" type="button" onclick="window.parent.location.href='/app/?estoque'">Continuar</button></div><div class="collapse mt-3" id="itens-lancados-alerta"><ul class="list-group text-start">${itensHtml || '<li class="list-group-item">Nenhum item lançado nesta produção.</li>'}</ul></div></section></main>`);
-    return;
-  }
+function mostrarResultadoMovimentoEstoque(sucesso, mensagem, painel) {
   var cor = sucesso ? 'success' : 'danger';
   var icone = sucesso ? 'check-circle' : 'circle-exclamation';
   var titulo = sucesso ? 'Operação concluída' : 'Operação não concluída';
@@ -391,14 +380,14 @@ $('#form-movimento-estoque').on('submit', function(event) {
       if (operacaoEstoque === 'entrada_carrinho') {
         $.getJSON('/api/producao/painel')
           .done(function(painel) {
-            mostrarResultadoMovimentoEstoque(true, mensagem, data.aviso_concentrado || null, data.itens_execucao || [], painel);
+            mostrarResultadoMovimentoEstoque(true, mensagem, painel);
           })
           .fail(function() {
-            mostrarResultadoMovimentoEstoque(true, mensagem, data.aviso_concentrado || null, data.itens_execucao || []);
+            mostrarResultadoMovimentoEstoque(true, mensagem);
           });
         return;
       }
-      mostrarResultadoMovimentoEstoque(true, mensagem, data.aviso_concentrado || null, data.itens_execucao || []);
+      mostrarResultadoMovimentoEstoque(true, mensagem);
     },
     error: function(xhr) {
       mostrarResultadoMovimentoEstoque(false, mensagemErroEstoque(xhr, 'Não foi possível atualizar o estoque no Gestão Click.'));
