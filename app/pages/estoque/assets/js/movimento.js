@@ -160,7 +160,19 @@ function atualizarConversaoQuantidadeEstoque() {
   if (quantidade <= 20000) $('#conversao-quantidade-estoque').text(conversao);
 }
 
-function mostrarResultadoMovimentoEstoque(sucesso, mensagem, avisoConcentrado, itensExecucao) {
+function indicadoresConfirmacaoCarrinho(painel) {
+  if (!painel || !Array.isArray(painel.totais)) return '';
+  var total = painel.totais.reduce(function(soma, item) { return soma + Number(item.quantidade || 0); }, 0);
+  var frequencia = painel.frequencia_real == null ? 'Sem dados' : `${Number(painel.frequencia_real).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} pacotes/h`;
+  var estimativa = painel.estimativa_producao == null ? 'Sem dados' : `${Number(painel.estimativa_producao).toLocaleString('pt-BR', { maximumFractionDigits: 0 })} pacotes`;
+  return `<section class="row g-3 w-100 text-start mt-3" aria-label="Indicadores atualizados do turno">
+    <div class="col-12 col-md-4"><article class="card h-100 text-dark shadow"><div class="card-body"><div class="small text-secondary">Total produzido no turno</div><div class="h2 mb-0">${total.toLocaleString('pt-BR')} <span class="fs-6 fw-normal">pacotes</span></div></div></article></div>
+    <div class="col-12 col-md-4"><article class="card h-100 text-dark shadow"><div class="card-body"><div class="small text-secondary">Frequência de produção</div><div class="h2 mb-0">${frequencia}</div></div></article></div>
+    <div class="col-12 col-md-4"><article class="card h-100 text-dark shadow"><div class="card-body"><div class="small text-secondary">Estimativa do turno</div><div class="h2 mb-0">${estimativa}</div></div></article></div>
+  </section>`;
+}
+
+function mostrarResultadoMovimentoEstoque(sucesso, mensagem, avisoConcentrado, itensExecucao, painel) {
   if (sucesso && avisoConcentrado) {
     var itensHtml = (itensExecucao || []).map(function(item) {
       var tipo = item.operacao === 'entrada_carrinho' ? 'Pacote' : (item.operacao === 'saida_concentrado' ? 'Concentrado' : 'Bobina');
@@ -169,7 +181,7 @@ function mostrarResultadoMovimentoEstoque(sucesso, mensagem, avisoConcentrado, i
     }).join('');
     var urlConcentrado = '/app/?estoque/saida-concentrado?sugestao_marca_id=' + encodeURIComponent(avisoConcentrado.marca_id)
       + '&sugestao_sabor=' + encodeURIComponent(avisoConcentrado.pacote_nome);
-    $('body').html(`<main class="container-fluid min-vh-100 bg-success text-white d-flex flex-column justify-content-center align-items-center text-center p-4"><i class="fas fa-check-circle display-1 mb-3" aria-hidden="true"></i><h1 class="h2">Entrada registrada</h1><p class="fs-5">${escaparEstoque(mensagem)}</p><section class="alert alert-warning text-start shadow-lg p-4 mt-3" style="width:min(760px,96vw)" role="alertdialog" aria-modal="true" aria-labelledby="aviso-concentrado-titulo"><h2 class="h3" id="aviso-concentrado-titulo">${escaparEstoque(avisoConcentrado.titulo)}</h2><p>${escaparEstoque(avisoConcentrado.mensagem)}</p><p class="mb-3"><strong>Pacote:</strong> ${escaparEstoque(avisoConcentrado.pacote_nome)} · ${escaparEstoque(avisoConcentrado.marca_nome)}</p><div class="d-grid gap-2"><button class="btn btn-outline-dark btn-lg" type="button" data-bs-toggle="collapse" data-bs-target="#itens-lancados-alerta" aria-expanded="false">Conferir itens lançados nesta produção</button><a class="btn btn-primary btn-lg" href="${urlConcentrado}" target="_top">Lançar concentrado de ${escaparEstoque(avisoConcentrado.pacote_nome)} · ${escaparEstoque(avisoConcentrado.marca_nome)}</a><button class="btn btn-outline-secondary btn-lg" type="button" onclick="window.parent.location.href='/app/?estoque'">Continuar</button></div><div class="collapse mt-3" id="itens-lancados-alerta"><ul class="list-group text-start">${itensHtml || '<li class="list-group-item">Nenhum item lançado nesta produção.</li>'}</ul></div></section></main>`);
+    $('body').html(`<main class="container-fluid min-vh-100 bg-success text-white d-flex flex-column justify-content-center align-items-center text-center p-4"><i class="fas fa-check-circle display-1 mb-3" aria-hidden="true"></i><h1 class="h2 text-white">Entrada registrada</h1><p class="fs-5">${escaparEstoque(mensagem)}</p>${indicadoresConfirmacaoCarrinho(painel)}<section class="alert alert-warning text-start shadow-lg p-4 mt-3" style="width:min(760px,96vw)" role="alertdialog" aria-modal="true" aria-labelledby="aviso-concentrado-titulo"><h2 class="h3" id="aviso-concentrado-titulo">${escaparEstoque(avisoConcentrado.titulo)}</h2><p>${escaparEstoque(avisoConcentrado.mensagem)}</p><p class="mb-3"><strong>Pacote:</strong> ${escaparEstoque(avisoConcentrado.pacote_nome)} · ${escaparEstoque(avisoConcentrado.marca_nome)}</p><div class="d-grid gap-2"><button class="btn btn-outline-dark btn-lg" type="button" data-bs-toggle="collapse" data-bs-target="#itens-lancados-alerta" aria-expanded="false">Conferir itens lançados nesta produção</button><a class="btn btn-primary btn-lg" href="${urlConcentrado}" target="_top">Lançar concentrado de ${escaparEstoque(avisoConcentrado.pacote_nome)} · ${escaparEstoque(avisoConcentrado.marca_nome)}</a><button class="btn btn-outline-secondary btn-lg" type="button" onclick="window.parent.location.href='/app/?estoque'">Continuar</button></div><div class="collapse mt-3" id="itens-lancados-alerta"><ul class="list-group text-start">${itensHtml || '<li class="list-group-item">Nenhum item lançado nesta produção.</li>'}</ul></div></section></main>`);
     return;
   }
   var cor = sucesso ? 'success' : 'danger';
@@ -177,7 +189,7 @@ function mostrarResultadoMovimentoEstoque(sucesso, mensagem, avisoConcentrado, i
   var titulo = sucesso ? 'Operação concluída' : 'Operação não concluída';
   var papel = sucesso ? 'status' : 'alert';
   $('html, body').css('background-color', sucesso ? '#198754' : '#dc3545');
-  $('body').html(`<main class="container-fluid min-vh-100 bg-${cor} text-white d-flex flex-column justify-content-center align-items-center text-center p-4" role="${papel}" aria-live="assertive"><i class="fas fa-${icone} display-1 mb-4" aria-hidden="true"></i><h1 class="display-5 fw-bold">${titulo}</h1><p class="fs-4 mb-2">${escaparEstoque(mensagem)}</p><p class="mb-0">Voltando ao início...</p></main>`);
+  $('body').html(`<main class="container-fluid min-vh-100 bg-${cor} text-white d-flex flex-column justify-content-center align-items-center text-center p-4" role="${papel}" aria-live="assertive"><i class="fas fa-${icone} display-1 mb-4" aria-hidden="true"></i><h1 class="display-5 fw-bold ${sucesso ? 'text-white' : ''}">${titulo}</h1><p class="fs-4 mb-2">${escaparEstoque(mensagem)}</p>${sucesso && operacaoEstoque === 'entrada_carrinho' ? indicadoresConfirmacaoCarrinho(painel) : ''}<p class="mb-0 mt-3">Voltando ao início...</p></main>`);
   window.setTimeout(function() {
     window.parent.location.href = '/app/?estoque';
   }, 1800);
@@ -359,7 +371,18 @@ $('#form-movimento-estoque').on('submit', function(event) {
       var quantidadeFormatada = operacaoEstoque === 'entrada_carrinho'
         ? `${quantidade.toLocaleString('pt-BR')} pacotes`
         : `${quantidade.toLocaleString('pt-BR')} g (${(quantidade / 1000).toLocaleString('pt-BR')} kg)`;
-      mostrarResultadoMovimentoEstoque(true, `${data.message}: ${data.produto_nome} · ${quantidadeFormatada}`, data.aviso_concentrado || null, data.itens_execucao || []);
+      var mensagem = `${data.message}: ${data.produto_nome} · ${quantidadeFormatada}`;
+      if (operacaoEstoque === 'entrada_carrinho') {
+        $.getJSON('/api/producao/painel')
+          .done(function(painel) {
+            mostrarResultadoMovimentoEstoque(true, mensagem, data.aviso_concentrado || null, data.itens_execucao || [], painel);
+          })
+          .fail(function() {
+            mostrarResultadoMovimentoEstoque(true, mensagem, data.aviso_concentrado || null, data.itens_execucao || []);
+          });
+        return;
+      }
+      mostrarResultadoMovimentoEstoque(true, mensagem, data.aviso_concentrado || null, data.itens_execucao || []);
     },
     error: function(xhr) {
       mostrarResultadoMovimentoEstoque(false, mensagemErroEstoque(xhr, 'Não foi possível atualizar o estoque no Gestão Click.'));
