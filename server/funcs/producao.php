@@ -25,6 +25,21 @@ function producaoExecucaoAtiva($conn, int $usuarioId, int $fabricaId): ?array {
   $stmt->bind_param('ii', $fabricaId, $usuarioId); $stmt->execute();
   return producaoStmtFetchAssoc($stmt);
 }
+function producaoDuracaoProdutivaMinutos(array $turno): int {
+  $minutos = static fn(string $horario): int => (int)substr($horario, 0, 2) * 60 + (int)substr($horario, 3, 2);
+  $inicio = $minutos((string)$turno['turno_inicio']);
+  $fim = $minutos((string)$turno['turno_fim']);
+  if ($fim <= $inicio) $fim += 1440;
+  $duracao = $fim - $inicio;
+  if (!empty($turno['almoco_inicio']) && !empty($turno['almoco_fim'])) {
+    $almocoInicio = $minutos((string)$turno['almoco_inicio']);
+    $almocoFim = $minutos((string)$turno['almoco_fim']);
+    while ($almocoInicio < $inicio) $almocoInicio += 1440;
+    while ($almocoFim <= $almocoInicio) $almocoFim += 1440;
+    $duracao -= max(0, min($almocoFim, $fim) - max($almocoInicio, $inicio));
+  }
+  return $duracao;
+}
 function producaoAgora($conn): string {
   $result = $conn->query('SELECT NOW() AS momento');
   try {
